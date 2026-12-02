@@ -138,6 +138,9 @@ def _draw_fitted_line(
     fitted_size = size
     while fitted_size > min_size and stringWidth(value, font, fitted_size) > max_width:
         fitted_size = max(min_size, fitted_size - 0.5)
+    measured_width = stringWidth(value, font, fitted_size)
+    if measured_width > max_width:
+        fitted_size *= max_width / measured_width
     c.setFont(font, fitted_size)
     if align == "center":
         c.drawCentredString(x, y, value)
@@ -187,16 +190,16 @@ def _draw_wrapped_in_box(
 ) -> float:
     """Fit all text inside an explicit vertical box without clipping."""
     fitted_size = size
-    lines: List[str] = []
-    leading = size * 1.18
-    while fitted_size >= 2.5:
-        lines = _wrap(text, font, fitted_size, max_width, max_lines=9999)
+    # top_y is the first baseline; reserve descent below the last baseline.
+    while True:
+        lines = _wrap(_text(text), font, fitted_size, max_width, max_lines=9999)
         leading = fitted_size * 1.18
-        needed = fitted_size + max(0, len(lines) - 1) * leading
+        needed = max(0, len(lines) - 1) * leading + fitted_size * 0.25
         if len(lines) <= max_lines and needed <= max(0, top_y - bottom_y):
             break
-        fitted_size -= 0.5
-    fitted_size = max(2.5, fitted_size)
+        fitted_size *= 0.95
+        if fitted_size < 1:
+            raise ValueError("Label text is too long for its available space.")
     c.setFont(font, fitted_size)
     y = top_y
     for line in lines:
@@ -225,6 +228,32 @@ def _draw_value_row(
     return _draw_wrapped(c, value, x + label_width, y, width - label_width, size=size, max_lines=2)
 
 
+def _draw_rows_in_box(c, rows, x, top, width, bottom, *, size=10, label_width=64):
+    """Lay out variable-length fields together, keeping the footer reserved."""
+    fitted = size
+    while True:
+        wrapped = [_wrap(_text(value), "Helvetica", fitted, width - label_width) or [""]
+                   for _, value in rows]
+        leading = fitted * 1.2
+        gap = fitted * 0.45
+        needed = sum(len(lines) * leading + gap for lines in wrapped) - gap
+        if needed <= top - bottom:
+            break
+        fitted *= 0.95
+        if fitted < 1:
+            raise ValueError("Label fields are too long for their available space.")
+    y = top - fitted
+    for (label, _), lines in zip(rows, wrapped):
+        _draw_fitted_line(c, label, x, y, label_width - 5,
+                         font="Helvetica-Bold", size=fitted, min_size=1)
+        c.setFont("Helvetica", fitted)
+        for line in lines:
+            c.drawString(x + label_width, y, line)
+            y -= leading
+        y -= gap
+    return y
+
+
 def _draw_border(c: canvas.Canvas, width: float, height: float, inset: float = 0.08 * inch) -> None:
     c.setLineWidth(1.2)
     c.rect(inset, inset, width - (2 * inset), height - (2 * inset), stroke=1, fill=0)
@@ -240,7 +269,7 @@ def _draw_barcode(
     max_height: float,
     *,
     bar_width: float | None = None,
-    fill_area: bool = False,
+    fill_area: bool = True,
 ) -> None:
     digits = _digits(value)
     kind = _text(barcode_type).upper().replace("-", "_")
@@ -260,32 +289,36 @@ def _draw_barcode(
         quiet_width = 10 * (bar_width if bar_width is not None else 0.54)
         drawing_options.update(lquiet=quiet_width, rquiet=quiet_width)
 
+    caption_height = min(12, max_height * 0.24)
+    bars_height = max_height - caption_height
     try:
         drawing = createBarcodeDrawing(
             code_name,
             value=encoded,
-            humanReadable=True,
-            barHeight=max_height,
+            humanReadable=False,
+            barHeight=bars_height,
             **drawing_options,
         )
     except Exception:
         drawing = createBarcodeDrawing(
             "Code128",
             value=encoded,
-            humanReadable=True,
-            barHeight=max_height,
+            humanReadable=False,
+            barHeight=bars_height,
             **drawing_options,
         )
 
-    scale = min(max_width / drawing.width, max_height / drawing.height, 1.0)
+    scale = min(max_width / drawing.width, bars_height / drawing.height, 1.0)
     scale_x = max_width / drawing.width if fill_area else scale
-    scale_y = max_height / drawing.height if fill_area else scale
+    scale_y = bars_height / drawing.height if fill_area else scale
     draw_width = drawing.width * scale_x
     c.saveState()
-    c.translate(x + ((max_width - draw_width) / 2), y)
+    c.translate(x + ((max_width - draw_width) / 2), y + caption_height)
     c.scale(scale_x, scale_y)
     renderPDF.draw(drawing, c, 0, 0)
     c.restoreState()
+    _draw_fitted_line(c, digits, x + max_width / 2, y + 2, max_width,
+                      size=min(9, caption_height * 0.8), align="center")
 
 
 def _product(job: Dict[str, Any]) -> Dict[str, Any]:
@@ -359,27 +392,36 @@ def _draw_decopac_panel(
     margin = 0.10 * inch
     c.setLineWidth(0.8)
     c.rect(0.02 * inch, 0.02 * inch, width - 0.04 * inch, height - 0.04 * inch)
-    _draw_fitted_line(c, _job_value(job, "manufacturer_name", "name", default="DECOPAC, INC").upper(), margin, height - 0.24 * inch, width * 0.35, font="Helvetica-Bold", size=11)
-    _draw_fitted_line(c, _job_value(job, "delivery_address", default="ANOKA, MN USA").replace("\n", " "), margin, height - 0.50 * inch, width * 0.38, font="Helvetica-Bold", size=8)
-    if _barcode_requested(job):
-        _draw_barcode(c, _job_value(job, "gtin"), _job_value(job, "barcode_type"), width * 0.42, height - 0.65 * inch, width * 0.54, 0.55 * inch)
-
-    y = height - 0.78 * inch
-    y = _draw_value_row(c, "ITEM#", _job_value(job, "customer_item_number", "sku"), margin, y, width - 2 * margin, size=7.7, label_width=0.82 * inch)
-    y = _draw_value_row(c, "DESCRIPTION:", _job_value(job, "description"), margin, y, width - 2 * margin, size=7.7, label_width=0.82 * inch)
-    y = _draw_value_row(c, "QTY:", _qty_or_pack_text(job, qty_prefix="Master Carton of ", default="Master Carton"), margin, y, width - 2 * margin, size=7.5, label_width=0.82 * inch)
+    barcode = _barcode_requested(job)
+    header_width = width * 0.48 if barcode else width - 2 * margin
+    _draw_fitted_line(c, _job_value(job, "manufacturer_name", "name", default="DECOPAC, INC").upper(),
+                     margin, height - 0.25 * inch, header_width, font="Helvetica-Bold", size=12)
+    _draw_wrapped_in_box(c, _job_value(job, "delivery_address", default="ANOKA, MN USA").replace("\n", " "),
+                         margin, height - 0.43 * inch, header_width, height - 0.66 * inch,
+                         size=7.5, max_lines=2)
+    if barcode:
+        _draw_barcode(c, _job_value(job, "gtin"), _job_value(job, "barcode_type"),
+                      width * 0.53, height - 0.65 * inch, width * 0.44, 0.53 * inch)
+    c.line(margin, height - 0.71 * inch, width - margin, height - 0.71 * inch)
+    rows = [
+        ("ITEM #:", _job_value(job, "customer_item_number", "sku")),
+        ("DESCRIPTION:", _job_value(job, "description")),
+        ("QTY:", _qty_or_pack_text(job, qty_prefix="Master Carton of ", default="Master Carton")),
+    ]
     if detail_panel:
-        item_weight = _with_unit(_job_value(job, "each_net_weight_g"), "g")
-        case_weight = _with_unit(_job_value(job, "package_net_weight_g"), "g")
         dimensions = " x ".join(filter(None, [_job_value(job, "length_in"), _job_value(job, "width_in"), _job_value(job, "height_in")]))
-        y = _draw_value_row(c, "NET ITEM:", item_weight, margin, y, width - 2 * margin, size=7.2, label_width=0.82 * inch)
-        y = _draw_value_row(c, "NET CASE:", case_weight, margin, y, width - 2 * margin, size=7.2, label_width=0.82 * inch)
-        _draw_value_row(c, "DIMENSIONS:", f"{dimensions} in" if dimensions else "", margin, y, width - 2 * margin, size=7.2, label_width=0.82 * inch)
+        rows += [("NET ITEM:", _with_unit(_job_value(job, "each_net_weight_g"), "g")),
+                 ("NET CASE:", _with_unit(_job_value(job, "package_net_weight_g"), "g")),
+                 ("DIMENSIONS:", f"{dimensions} in" if dimensions else "")]
     else:
-        y = _draw_value_row(c, "PO#:", _job_value(job, "po_number"), margin, y, width - 2 * margin, size=7.5, label_width=0.82 * inch)
-        y = _draw_value_row(c, "LOT#:", _job_value(job, "lot_number"), margin, y, width - 2 * margin, size=7.5, label_width=0.82 * inch)
-        _draw_fitted_line(c, _job_value(job, "country_of_origin", default="Made in the USA"), margin, y, width * 0.52, font="Helvetica-Bold", size=7.5)
-    _draw_fitted_line(c, f"Carton No.  {carton} of {total}", width - margin, 0.10 * inch, width * 0.40, font="Helvetica-Bold", size=8.5, align="right")
+        rows += [("PO #:", _job_value(job, "po_number")), ("LOT #:", _job_value(job, "lot_number"))]
+    _draw_rows_in_box(c, rows, margin, height - 0.78 * inch, width - 2 * margin,
+                      0.30 * inch, size=10, label_width=0.92 * inch)
+    if not detail_panel:
+        _draw_fitted_line(c, _job_value(job, "country_of_origin", default="Made in the USA"),
+                         margin, 0.12 * inch, width * 0.48, font="Helvetica-Bold", size=7.5)
+    _draw_fitted_line(c, f"Carton No. {carton} of {total}", width - margin, 0.12 * inch,
+                     width * 0.45, font="Helvetica-Bold", size=9, align="right")
 
 
 def _draw_decopac(c: canvas.Canvas, job: Dict[str, Any], carton: int, total: int, width: float, height: float) -> None:
@@ -410,22 +452,21 @@ def _draw_compact_case_panel(
     _draw_fitted_line(c, customer.upper(), width / 2, height - 0.28 * inch, width - 2 * margin, font="Helvetica-Bold", size=13, align="center")
     c.line(margin, height - 0.38 * inch, width - margin, height - 0.38 * inch)
 
-    y = height - 0.60 * inch
-    y = _draw_wrapped(c, _job_value(job, "description"), margin, y, width - 2 * margin, font="Helvetica-Bold", size=10, centered=True, max_lines=3)
-    y -= 0.02 * inch
-    y = _draw_value_row(c, "SKU:", _job_value(job, "sku", "customer_item_number"), margin, y, width - 2 * margin, size=8, label_width=0.44 * inch)
-    y = _draw_value_row(c, "PO:", _job_value(job, "po_number"), margin, y, width - 2 * margin, size=8, label_width=0.44 * inch)
-    if show_invoice and _job_value(job, "invoice_number"):
-        y = _draw_value_row(c, "INV:", _job_value(job, "invoice_number"), margin, y, width - 2 * margin, size=8, label_width=0.44 * inch)
-    pack = _qty_or_pack_text(job)
-    y = _draw_value_row(c, "PACK:", pack, margin, y, width - 2 * margin, size=8, label_width=0.50 * inch)
-
     show_barcode = show_barcode or _barcode_requested(job)
     large_barcode = show_barcode and customer_default.upper() == "DUTCH BROS"
-    carton_y = (1.33 if large_barcode else 0.72) * inch if show_barcode else 0.34 * inch
+    barcode_height = (1.05 if large_barcode else 0.70) * inch
+    carton_y = barcode_height + 0.28 * inch if show_barcode else 0.34 * inch
+    rows = [("ITEM:", _job_value(job, "description")),
+            ("SKU:", _job_value(job, "sku", "customer_item_number")),
+            ("PO:", _job_value(job, "po_number"))]
+    if show_invoice and _job_value(job, "invoice_number"):
+        rows.append(("INV:", _job_value(job, "invoice_number")))
+    rows.append(("PACK:", _qty_or_pack_text(job)))
+    _draw_rows_in_box(c, rows, margin, height - 0.48 * inch, width - 2 * margin,
+                      carton_y + 0.20 * inch, size=10, label_width=0.48 * inch)
     _draw_fitted_line(c, _carton_text(carton, total), width / 2, carton_y, width - 2 * margin, font="Helvetica-Bold", size=14, align="center")
     if show_barcode:
-        _draw_barcode(c, _job_value(job, "gtin"), _job_value(job, "barcode_type"), margin, 0.10 * inch, width - 2 * margin, (1.05 if large_barcode else 0.48) * inch, fill_area=large_barcode)
+        _draw_barcode(c, _job_value(job, "gtin"), _job_value(job, "barcode_type"), margin, 0.10 * inch, width - 2 * margin, barcode_height)
 
 
 def _draw_compact_case(
@@ -468,7 +509,7 @@ def _draw_disney(c: canvas.Canvas, job: Dict[str, Any], carton: int, total: int,
         _job_value(job, "customer_item_number"),
         _job_value(job, "description"),
     ]))
-    _draw_wrapped(c, item_description, margin, height - 0.72 * inch, width - 2 * margin, font="Helvetica-Bold", size=11, centered=True, max_lines=3)
+    _draw_wrapped_in_box(c, item_description, margin, height - 0.68 * inch, width - 2 * margin, height - 1.20 * inch, font="Helvetica-Bold", size=11, centered=True, max_lines=4)
     _draw_fitted_line(c, f"PO # {_job_value(job, 'po_number')}", width / 2, height - 1.38 * inch, width - 2 * margin, font="Helvetica-Bold", size=10, align="center")
     _draw_fitted_line(c, _carton_text(carton, total), width / 2, height - 1.80 * inch, width - 2 * margin, font="Helvetica-Bold", size=15, align="center")
     barcode = _barcode_requested(job)
@@ -491,10 +532,8 @@ def _draw_fancy_pallet(c: canvas.Canvas, job: Dict[str, Any], carton: int, total
         ("LOT CODE:", _job_value(job, "lot_number")),
         ("BB DATE:", _job_value(job, "best_before")),
     ]
-    y = height - 0.34 * inch
-    for label, value in rows:
-        y = _draw_value_row(c, label, value, margin, y, width - 2 * margin, size=12.5, label_width=1.08 * inch)
-        y -= 0.03 * inch
+    _draw_rows_in_box(c, rows, margin, height - 0.16 * inch, width - 2 * margin,
+                      0.32 * inch, size=12.5, label_width=0.95 * inch)
     if total > 1:
         _draw_fitted_line(c, f"Pallet {carton} of {total}", width - margin, 0.12 * inch, width * 0.48, font="Helvetica-Bold", size=7.5, align="right")
 
@@ -504,7 +543,7 @@ def _draw_mixed(c: canvas.Canvas, job: Dict[str, Any], carton: int, total: int, 
     margin = 0.10 * inch
     _draw_fitted_line(c, _job_value(job, "storefront", default="BAKELL MIXED CASE").upper(), margin, height - 0.18 * inch, width * 0.55, font="Helvetica-Bold", size=8)
     _draw_fitted_line(c, _carton_text(carton, total), width - margin, height - 0.18 * inch, width * 0.35, font="Helvetica-Bold", size=8, align="right")
-    _draw_wrapped(c, _job_value(job, "description"), margin, height - 0.39 * inch, width - 2 * margin, font="Helvetica-Bold", size=11, centered=True, max_lines=2)
+    _draw_wrapped_in_box(c, _job_value(job, "description"), margin, height - 0.40 * inch, width - 2 * margin, 0.53 * inch, font="Helvetica-Bold", size=11, centered=True, max_lines=4)
     barcode = _barcode_requested(job)
     footer_width = (width * 0.45) if barcode else (width - 2 * margin)
     _draw_fitted_line(c, f"SKU: {_job_value(job, 'sku', 'customer_item_number')}", margin, 0.27 * inch, footer_width, size=7.5)
@@ -536,14 +575,14 @@ def _draw_standard_case_panel(c: canvas.Canvas, job: Dict[str, Any], carton: int
             max_lines=4,
             centered=True,
         )
-        _draw_fitted_line(c, pack, width / 2, 0.50 * inch if barcode else 0.28 * inch, width - 2 * margin, font="Helvetica-Bold", size=8.5, align="center")
+        _draw_fitted_line(c, pack, width / 2, 0.65 * inch if barcode else 0.28 * inch, width - 2 * margin, font="Helvetica-Bold", size=8.5, align="center")
         if barcode:
-            _draw_barcode(c, _job_value(job, "gtin"), _job_value(job, "barcode_type"), width * 0.34, 0.05 * inch, width * 0.32, 0.30 * inch)
+            _draw_barcode(c, _job_value(job, "gtin"), _job_value(job, "barcode_type"), width * 0.20, 0.07 * inch, width * 0.60, 0.45 * inch)
         return
     _draw_fitted_line(c, _carton_text(carton, total), width / 2, height - 0.38 * inch, width - 2 * margin, font="Helvetica-Bold", size=20, align="center")
     po_number = _job_value(job, "po_number", "order_number")
     _draw_fitted_line(c, f"PO # {po_number}" if po_number else "", width / 2, height - 0.78 * inch, width - 2 * margin, font="Helvetica-Bold", size=13, align="center")
-    _draw_wrapped(c, _job_value(job, "description"), margin, height - 1.18 * inch, width - 2 * margin, font="Helvetica-Bold", size=11, centered=True, max_lines=3)
+    _draw_wrapped_in_box(c, _job_value(job, "description"), margin, height - 1.18 * inch, width - 2 * margin, 1.12 * inch if barcode else 0.70 * inch, font="Helvetica-Bold", size=13, centered=True, max_lines=6)
     _draw_fitted_line(c, pack, width / 2, 0.78 * inch if barcode else 0.38 * inch, width - 2 * margin, font="Helvetica-Bold", size=11, align="center")
     if barcode:
         _draw_barcode(c, _job_value(job, "gtin"), _job_value(job, "barcode_type"), margin, 0.08 * inch, width - 2 * margin, 0.52 * inch)
@@ -600,10 +639,10 @@ def _draw_reference_case(c: canvas.Canvas, job: Dict[str, Any], carton: int, tot
         text_width = panel_width - 2 * margin
         if barcode:
             description = _job_value(job, "description")
-            _draw_wrapped_in_box(c, description, margin + text_width * 0.1, height - 0.46 * inch,
-                                 text_width * 0.8, height - 0.85 * inch, font="Times-Bold", size=17,
-                                 max_lines=2, centered=True)
-            _draw_fitted_line(c, _reference_case_pack(job), center, height - 0.98 * inch,
+            _draw_wrapped_in_box(c, description, margin + text_width * 0.1, height - 0.35 * inch,
+                                 text_width * 0.8, height - 1.02 * inch, font="Times-Bold", size=17,
+                                 max_lines=5, centered=True)
+            _draw_fitted_line(c, _reference_case_pack(job), center, height - 1.28 * inch,
                              text_width, font="Times-Bold", size=16, align="center")
             _draw_fitted_line(c, f"SKU: {_job_value(job, 'sku')}", center, height - 1.70 * inch,
                              text_width, font="Times-Bold", size=10, align="center")
@@ -634,36 +673,18 @@ def _draw_bulk(c: canvas.Canvas, job: Dict[str, Any], carton: int, total: int, w
     _draw_border(c, width, height)
     margin = 0.20 * inch
     _draw_fitted_line(c, _job_value(job, "project_name", "name", default="BULK PACKAGED ITEM").upper(), width / 2, height - 0.35 * inch, width - 2 * margin, font="Helvetica-Bold", size=15, align="center")
-    y = height - 0.72 * inch
-    y = _draw_value_row(c, "ORDER #:", _job_value(job, "order_number"), margin, y, width - 2 * margin, size=10)
-    y = _draw_value_row(c, "PO #:", _job_value(job, "po_number"), margin, y, width - 2 * margin, size=10)
-    y = _draw_value_row(c, "LOT #:", _job_value(job, "lot_number"), margin, y, width - 2 * margin, size=10)
-    y = _draw_value_row(c, "DESCRIPTION:", _job_value(job, "description"), margin, y, width - 2 * margin, size=10, label_width=1.05 * inch)
-    y = _draw_value_row(c, "ALLERGENS:", _job_value(job, "allergens", default="NONE"), margin, y, width - 2 * margin, size=10, label_width=0.92 * inch)
-    net_weight = _job_value(job, "net_weight")
-    if not net_weight:
-        gross_weight = _job_value(job, "gross_weight_lbs")
-        net_weight = _with_unit(gross_weight, "lb") if gross_weight else _with_unit(_job_value(job, "package_net_weight_g"), "g")
-    y = _draw_value_row(c, "NET WT:", net_weight, margin, y, width - 2 * margin, size=10)
-
     barcode = _barcode_requested(job)
     statement_y = 0.92 * inch if barcode else 0.55 * inch
-    manufacturer = "\n".join(filter(None, [
-        _job_value(job, "ship_from_name"),
-        _job_value(job, "ship_from"),
-    ]))
-    y -= 0.06 * inch
-    _draw_wrapped_in_box(
-        c,
-        f"MANUFACTURED BY: {manufacturer}",
-        margin,
-        y,
-        width - 2 * margin,
-        statement_y + 0.80 * inch,
-        font="Helvetica-Bold",
-        size=8,
-        max_lines=2,
-    )
+    net_weight = _job_value(job, "net_weight") or _with_unit(_job_value(job, "gross_weight_lbs"), "lb") or _with_unit(_job_value(job, "package_net_weight_g"), "g")
+    manufacturer = " ".join(filter(None, [_job_value(job, "ship_from_name"), _job_value(job, "ship_from")]))
+    rows = [("ORDER #:", _job_value(job, "order_number")),
+            ("PO #:", _job_value(job, "po_number")),
+            ("LOT #:", _job_value(job, "lot_number")),
+            ("DESCRIPTION:", _job_value(job, "description")),
+            ("ALLERGENS:", _job_value(job, "allergens", default="NONE")),
+            ("NET WT:", net_weight), ("MFR:", manufacturer)]
+    _draw_rows_in_box(c, rows, margin, height - 0.55 * inch, width - 2 * margin,
+                      statement_y + 0.85 * inch, size=10, label_width=1.05 * inch)
 
     statement = _job_value(
         job,
@@ -672,7 +693,7 @@ def _draw_bulk(c: canvas.Canvas, job: Dict[str, Any], carton: int, total: int, w
     )
     c.setLineWidth(1)
     c.rect(margin, statement_y, width - 2 * margin, 0.76 * inch)
-    _draw_wrapped(c, statement, margin + 0.08 * inch, statement_y + 0.53 * inch, width - 2 * margin - 0.16 * inch, font="Helvetica-Bold", size=10, centered=True, max_lines=3)
+    _draw_wrapped_in_box(c, statement, margin + 0.08 * inch, statement_y + 0.55 * inch, width - 2 * margin - 0.16 * inch, statement_y + 0.10 * inch, font="Helvetica-Bold", size=10, centered=True, max_lines=4)
     _draw_fitted_line(c, _carton_text(carton, total), width / 2, 0.66 * inch if barcode else 0.26 * inch, width - 2 * margin, font="Helvetica-Bold", size=16, align="center")
     if barcode:
         _draw_barcode(c, _job_value(job, "gtin"), _job_value(job, "barcode_type"), margin, 0.08 * inch, width - 2 * margin, 0.42 * inch)

@@ -1591,3 +1591,53 @@
         grid-column: auto;
       }
     }
+
+/* Label dimensions drive type and spacing; each panel must fit independently. */
+.b2b-label-sheet, .b2b-label-panel { box-sizing: border-box; }
+.b2b-label-sheet > *, .b2b-label-panel > * { flex-shrink: 0; }
+.b2b-label-row { grid-template-columns: 22% minmax(0, 1fr); gap: .55em; margin-bottom: .55em; }
+.b2b-label-row > b { white-space: nowrap; font-size: .90em; }
+.b2b-label-editable { box-sizing: border-box; min-width: 1.4em; padding: 0 .12em; outline-offset: 1px; }
+.b2b-label-topline { gap: .8em; }
+.b2b-label-topline > * { flex: 1 1 50%; }
+.b2b-label-panel { padding: 4%; }
+.b2b-label-dual-stacked > .b2b-label-panel { padding: 2% 4%; }
+.b2b-label-rule { margin: .6em 0 .8em; }
+.b2b-label-split { gap: .7em; margin-top: .5em; }
+.b2b-label-split > strong { font-size: 1em; white-space: normal; text-align: right; }
+.b2b-label-details { margin-top: .3em; gap: .35em; }
+.b2b-label-barcode { width: 90%; gap: .25em; margin-top: .6em; }
+.b2b-label-bars { height: 4em; margin-inline: .7em; }
+.b2b-label-square.has-barcode .b2b-label-barcode,
+.b2b-label-standard.has-barcode .b2b-label-barcode,
+.b2b-label-bulk.has-barcode .b2b-label-barcode { width: 90%; }
+.b2b-label-dual-stacked .b2b-label-standard { font-size: .8em; }
+.b2b-label-dual-stacked .b2b-label-standard-description { padding: .3em; font-size: 1.25em; flex-shrink: 1; }
+.b2b-label-dual-stacked .b2b-label-standard .b2b-label-rule { margin: .25em 0; }
+.b2b-label-dual-stacked .b2b-label-standard .b2b-label-bars { height: 2.5em; }
+.b2b-label-decopac { gap: .2em; }
+.b2b-label-decopac .b2b-label-row { margin-bottom: .3em; }
+.b2b-label-decopac .b2b-label-topline strong { font-size: 1.3em; }
+.b2b-label-decopac .b2b-label-box-count { font-size: 1em; text-align: right; }
+.b2b-label-decopac .b2b-label-origin { font-size: .8em; text-align: left; margin-top: .4em; }
+.b2b-label-decopac .b2b-label-rule { margin: .4em 0; }
+.b2b-label-decopac-sheet.has-barcode .b2b-label-topline { width: 52%; min-height: 3.6em; flex-direction: column; gap: .2em; }
+.b2b-label-decopac-sheet.has-barcode .b2b-label-topline span { text-align: left; }
+.b2b-label-decopac .b2b-label-barcode { position: absolute; top: 5%; right: 3%; width: 40%; margin: 0; font-size: .75em; }
+.b2b-label-decopac .b2b-label-bars { height: 3.6em; }
+.b2b-label-reference > * { box-sizing: border-box; }
+.b2b-label-generic-plain .b2b-reference-box { height: 13%; }
+.b2b-label-generic-plain .b2b-reference-number { height: 14%; }
+.b2b-label-generic-plain .b2b-reference-po { height: 13%; }
+.b2b-label-generic-plain .b2b-reference-description { height: 19%; }
+.b2b-label-generic-plain .b2b-reference-weight { height: 10%; }
+.b2b-label-generic-barcode .b2b-reference-title { height: 13%; }
+.b2b-label-generic-barcode .b2b-reference-pack { height: 15%; }
+.b2b-label-generic-barcode .b2b-reference-sku { height: 8%; }
+.b2b-label-generic-barcode .b2b-label-barcode { height: 23%; margin: 0; }
+.b2b-label-generic-barcode .b2b-label-bars { height: 4.7em; }
+.b2b-label-generic-barcode .b2b-reference-number { height: 13%; }
+.b2b-label-generic-barcode .b2b-reference-po { height: 10%; }
+
+.b2b-label-generic-barcode .b2b-reference-title { height: 21%; }
+.b2b-label-generic-barcode .b2b-reference-pack { top: 28%; height: 8%; }

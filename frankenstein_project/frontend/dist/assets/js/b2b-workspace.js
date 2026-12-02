@@ -75,7 +75,7 @@
     }
     const modal = document.getElementById('mpl-version-modal');
     const list = document.getElementById('mpl-version-list');
-    if (list) list.innerHTML = '<div class="empty-row">Loading versions…</div>';
+    if (list) list.innerHTML = '<div class="empty-row">Loading versionsâ€¦</div>';
     modal?.classList.add('visible');
     try {
       const res = await fetch(`/api/kehe/mpl-drafts/${encodeURIComponent(draftId)}/versions`, { cache: 'no-store' });
@@ -85,8 +85,8 @@
       if (!list) return;
       list.innerHTML = mplVersionHistory.length ? mplVersionHistory.map(version => `
         <div class="mpl-version-row">
-          <strong>Version ${escapeHtml(String(version.revision || '—'))}</strong>
-          <div>${escapeHtml(version.reason || 'Explicit save')}<small>${escapeHtml(formatDateTime(version.updated_at))} · ${escapeHtml(version.updated_by || 'Unknown user')}</small></div>
+          <strong>Version ${escapeHtml(String(version.revision || 'â€”'))}</strong>
+          <div>${escapeHtml(version.reason || 'Explicit save')}<small>${escapeHtml(formatDateTime(version.updated_at))} Â· ${escapeHtml(version.updated_by || 'Unknown user')}</small></div>
           <button class="btn-secondary" type="button" onclick="compareMplVersion('${jsString(version.id)}')">Compare</button>
           <button class="btn-secondary" type="button" onclick="restoreMplVersion('${jsString(version.id)}')">Restore</button>
         </div>`).join('') : '<div class="empty-row">No explicit versions have been saved yet.</div>';
@@ -184,7 +184,7 @@
   }
 
   function b2bTemplateGallerySize(template = {}) {
-    return `${template.physical_width_in || '?'} × ${template.physical_height_in || '?'} in`;
+    return `${template.physical_width_in || '?'} Ã— ${template.physical_height_in || '?'} in`;
   }
 
   function renderB2BTemplateGallery() {
@@ -231,12 +231,12 @@
       return `<label class="b2b-template-gallery-card ${selected ? 'selected' : ''} ${editing ? 'editing' : ''}">
         <input type="checkbox" ${selected ? 'checked' : ''} onchange="selectB2BGalleryTemplate('${jsString(templateId)}', this.checked)">
         <span class="b2b-template-gallery-preview b2b-template-gallery-preview-${escapeHtml(type)}" aria-hidden="true"><i></i><b></b><em></em></span>
-        <span class="b2b-template-gallery-copy"><small>${escapeHtml(template.customer || 'General')}</small><strong>${escapeHtml(template.name || templateId)}</strong><span>${escapeHtml(b2bTemplateGallerySize(template))} · ${escapeHtml(type === 'case' ? 'Case / pack' : type === 'inner' ? 'Inner pack' : type === 'pallet' ? 'Pallet' : 'Other')}</span></span>
+        <span class="b2b-template-gallery-copy"><small>${escapeHtml(template.customer || 'General')}</small><strong>${escapeHtml(template.name || templateId)}</strong><span>${escapeHtml(b2bTemplateGallerySize(template))} Â· ${escapeHtml(type === 'case' ? 'Case / pack' : type === 'inner' ? 'Inner pack' : type === 'pallet' ? 'Pallet' : 'Other')}</span></span>
         <span class="b2b-template-gallery-state">${editing ? 'Editing' : selected ? 'Selected' : 'Select'}</span>
       </label>`;
     }).join('') : '<div class="b2b-template-gallery-empty">No templates match these filters. Clear one or more filters to see the full catalog.</div>';
     const count = document.getElementById('b2b-template-gallery-count');
-    if (count) count.textContent = `${templates.length} shown · ${selectedIds.size} selected`;
+    if (count) count.textContent = `${templates.length} shown Â· ${selectedIds.size} selected`;
   }
 
   function clearB2BTemplateGalleryFilters() {
@@ -302,7 +302,7 @@
       const checked = selected.has(templateId);
       const active = checked && templateId === b2bSelectedTemplateId && (jobIndex === null || jobIndex === b2bSelectedOrderJobIndex);
       const templateName = template.name || templateId;
-      return `<div class="b2b-template-option ${checked ? 'selected' : ''} ${active ? 'active' : ''}"><label><input type="checkbox" aria-label="Select ${escapeHtml(templateName)}" ${checked ? 'checked' : ''} onchange="toggleB2BTemplate('${jsString(templateId)}', this.checked, '${context}', ${jobIndexArg})"><span><strong>${escapeHtml(templateName)}</strong><small>${escapeHtml(`${template.physical_width_in || '?'} × ${template.physical_height_in || '?'} in${active ? ' · open in editor' : ''}`)}</small></span></label>${checked ? `<button type="button" aria-label="Edit ${escapeHtml(templateName)}" ${active ? 'disabled' : ''} onclick="${jobIndex === null ? `selectB2BTemplate('${jsString(templateId)}', true)` : `reviewB2BProductMatch(${jobIndex}, '${jsString(templateId)}')`}">${active ? 'Editing' : 'Edit'}</button>` : ''}</div>`;
+      return `<div class="b2b-template-option ${checked ? 'selected' : ''} ${active ? 'active' : ''}"><label><input type="checkbox" aria-label="Select ${escapeHtml(templateName)}" ${checked ? 'checked' : ''} onchange="toggleB2BTemplate('${jsString(templateId)}', this.checked, '${context}', ${jobIndexArg})"><span><strong>${escapeHtml(templateName)}</strong><small>${escapeHtml(`${template.physical_width_in || '?'} Ã— ${template.physical_height_in || '?'} in${active ? ' Â· open in editor' : ''}`)}</small></span></label>${checked ? `<button type="button" aria-label="Edit ${escapeHtml(templateName)}" ${active ? 'disabled' : ''} onclick="${jobIndex === null ? `selectB2BTemplate('${jsString(templateId)}', true)` : `reviewB2BProductMatch(${jobIndex}, '${jsString(templateId)}')`}">${active ? 'Editing' : 'Edit'}</button>` : ''}</div>`;
     };
     return `<details class="b2b-template-picker" data-b2b-row-key="${escapeHtml(String(rowKey ?? 'manual'))}" ${(forceOpen || (autoOpen && !selectedTemplates.length)) ? 'open' : ''} ontoggle="rememberB2BSkuRowOpenState(this, ${rowKeyArg})">
       <summary><span>${escapeHtml(summary)}</span><small>${escapeHtml(selectedTemplates.map(template => template.name || template.template_id).join(', ') || 'None selected')}</small></summary>
@@ -424,7 +424,7 @@
     const editorQueue = document.getElementById('b2b-editor-queue-track');
     const editorQueueName = document.getElementById('b2b-editor-queue-name');
     if (title) title.textContent = loadedOrder
-      ? `${configuredProducts} of ${totalProducts} packaging levels configured · ${items.length} selected label output${items.length === 1 ? '' : 's'}`
+      ? `${configuredProducts} of ${totalProducts} packaging levels configured Â· ${items.length} selected label output${items.length === 1 ? '' : 's'}`
       : `${items.length} selected label${items.length === 1 ? '' : 's'}`;
     if (help) help.textContent = unresolvedProducts
       ? `${unresolvedProducts} packaging level${unresolvedProducts === 1 ? '' : 's'} still need a template. Open a row below to finish setup.`
@@ -476,7 +476,7 @@
     const activeProduct = activeItem?.job?.product || getSelectedB2BProduct() || {};
     const activeTemplate = b2bLabelTemplates.find(template => template.template_id === activeItem?.templateId) || {};
     const activeName = activeItem
-      ? `${activeProduct.sku || activeProduct.customer_item_number || 'SKU'} · ${activeTemplate.name || activeItem.templateId}`
+      ? `${activeProduct.sku || activeProduct.customer_item_number || 'SKU'} Â· ${activeTemplate.name || activeItem.templateId}`
       : 'Select a label from the queue';
     if (editorQueueName) editorQueueName.textContent = activeName;
     if (editorTitle) editorTitle.textContent = activeName;
@@ -617,7 +617,7 @@
       }
       const textNode = [...label.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
       if (textNode && label.dataset.b2bBaseLabel) {
-        textNode.textContent = `${label.dataset.b2bBaseLabel}${required.has(field) ? ' · REQUIRED' : ''} `;
+        textNode.textContent = `${label.dataset.b2bBaseLabel}${required.has(field) ? ' Â· REQUIRED' : ''} `;
       }
     });
     const note = document.getElementById('b2b-settings-note');
@@ -685,7 +685,7 @@
     const barcodeRequested = parseBooleanLike(b2bRunFields.print_barcode, false);
     const needsAttention = requiredMissing.length > 0 || (barcodeRequested && !barcodeConfigured);
     if (status) {
-      if (isOrderFallback && requiredMissing.length) status.textContent = `Order data loaded · ${requiredMissing.length} field${requiredMissing.length === 1 ? '' : 's'} to review`;
+      if (isOrderFallback && requiredMissing.length) status.textContent = `Order data loaded Â· ${requiredMissing.length} field${requiredMissing.length === 1 ? '' : 's'} to review`;
       else if (isOrderFallback) status.textContent = 'Order data loaded for this label';
       else if (requiredMissing.length) status.textContent = `${requiredMissing.length} required field${requiredMissing.length === 1 ? '' : 's'} missing`;
       else if (!barcodeRequested) status.textContent = 'Barcode is optional and currently off';
@@ -706,6 +706,7 @@
       role="textbox"
       aria-label="Edit ${escapeHtml(field.replace(/_/g, ' '))}"
       spellcheck="false"
+      oninput="fitB2BLabelPreview(this.closest('#b2b-label-editor-canvas'))"
       onkeydown="handleB2BEditorKeydown(event)"
       onfocus="this.classList.remove('is-empty')"
       onblur="commitB2BLabelEdit(this)">${escapeHtml(value)}</span>`;
@@ -721,6 +722,7 @@
       role="textbox"
       aria-label="Edit ${escapeHtml(field.replace(/_/g, ' '))} for this print run"
       spellcheck="false"
+      oninput="fitB2BLabelPreview(this.closest('#b2b-label-editor-canvas'))"
       onkeydown="handleB2BEditorKeydown(event)"
       onfocus="this.classList.remove('is-empty')"
       onblur="commitB2BRunLabelEdit(this)">${escapeHtml(value)}</span>`;
@@ -741,7 +743,7 @@
       edit('length_in', 'Length'),
       edit('width_in', 'Width'),
       edit('height_in', 'Height'),
-    ].join('<span class="b2b-label-dimension-times">×</span>');
+    ].join('<span class="b2b-label-dimension-times">Ã—</span>');
     const options = template?.renderer_options || {};
     const barcodeVisible = b2bPrintBarcodeEnabled(product, runFields);
     const barcodeHtml = b2bBarcodePreviewHtml(product, context);
@@ -787,9 +789,9 @@
       const manufacturer = runValue('manufacturer_name', 'name') || 'DECOPAC, INC';
       const destination = runValue('delivery_address') || 'ANOKA, MN USA';
       const common = `<div class="b2b-label-topline"><strong>${manufacturer.toUpperCase()}</strong><span>${destination.replace(/\n/g, ' ')}</span></div><div class="b2b-label-rule"></div><div class="b2b-label-row"><b>ITEM #:</b>${edit('customer_item_number', 'Customer item number')}</div><div class="b2b-label-row b2b-label-description"><b>DESCRIPTION:</b>${edit('description', 'Product description', 'b2b-edit-wide')}</div><div class="b2b-label-row"><b>QTY:</b><span>Master Carton of ${edit('case_qty', 'Quantity')}</span></div>`;
-      return `<div class="b2b-label-sheet b2b-label-dual b2b-label-dual-stacked ${barcodeVisible ? 'has-barcode' : ''}">
-        <div class="b2b-label-panel b2b-label-decocpac">${common}<div class="b2b-label-split"><div><b>PO #:</b> ${runEdit('po_number', 'Enter PO number')}</div><div><b>LOT #:</b> ${runEdit('lot_number', 'Enter lot number')}</div><strong>${box}</strong></div><strong class="b2b-label-origin">MADE IN USA</strong></div>
-        <div class="b2b-label-panel b2b-label-decocpac">${common}<div class="b2b-label-details"><div><b>NET ITEM:</b> ${edit('each_net_weight_g', 'Weight')} g</div><div><b>NET CASE:</b> ${edit('package_net_weight_g', 'Weight')} g</div><div><b>DIMENSIONS:</b> <span class="b2b-label-dimensions">${dimensions}</span> in</div></div><strong class="b2b-label-box-count">${box}</strong></div>
+      return `<div class="b2b-label-sheet b2b-label-dual b2b-label-dual-stacked b2b-label-decopac-sheet ${barcodeVisible ? 'has-barcode' : ''}">
+        <div class="b2b-label-panel b2b-label-decopac">${common}${barcodeHtml}<div class="b2b-label-split"><div><b>PO #:</b> ${runEdit('po_number', 'Enter PO number')}</div><div><b>LOT #:</b> ${runEdit('lot_number', 'Enter lot number')}</div><strong>${box}</strong></div><strong class="b2b-label-origin">MADE IN USA</strong></div>
+        <div class="b2b-label-panel b2b-label-decopac">${common}${barcodeHtml}<div class="b2b-label-details"><div><b>NET ITEM:</b> ${edit('each_net_weight_g', 'Weight')} g</div><div><b>NET CASE:</b> ${edit('package_net_weight_g', 'Weight')} g</div><div><b>DIMENSIONS:</b> <span class="b2b-label-dimensions">${dimensions}</span> in</div></div><strong class="b2b-label-box-count">${box}</strong></div>
       </div>`;
     }
 
@@ -797,7 +799,7 @@
       return `<div class="b2b-label-sheet b2b-label-square b2b-label-disney ${barcodeVisible ? 'has-barcode' : ''}">
         <strong class="b2b-label-customer">${customer.toUpperCase()}</strong>
         <div class="b2b-label-rule"></div>
-        <div class="b2b-label-hero-description">${edit('customer_item_number', 'Customer item')}<span>—</span>${edit('description', 'Product description', 'b2b-edit-wide')}</div>
+        <div class="b2b-label-hero-description">${edit('customer_item_number', 'Customer item')}<span>â€”</span>${edit('description', 'Product description', 'b2b-edit-wide')}</div>
         <div class="b2b-label-center-row"><b>PO #</b> ${runEdit('po_number', 'Enter PO number')}</div>
         <strong class="b2b-label-box-count">${box}</strong>
         <div class="b2b-label-date-caption">EXPECTED DELIVERY BY</div>
@@ -878,7 +880,7 @@
         <div class="b2b-label-row"><b>ALLERGENS:</b>${runEdit('allergens', 'NONE')}</div>
         <div class="b2b-label-row"><b>NET WT:</b><span>${edit(weightField, 'Weight')} ${weightUnit}</span></div>
         <div class="b2b-label-manufacturer"><b>MANUFACTURED BY:</b><span>${manufacturer}</span></div>
-        <div class="b2b-label-statement">${runEdit('required_statement', 'Bulk Packaged Item – Further Processing and / or Labeling Needed for Retail Sale', 'b2b-edit-wide')}</div>
+        <div class="b2b-label-statement">${runEdit('required_statement', 'Bulk Packaged Item â€“ Further Processing and / or Labeling Needed for Retail Sale', 'b2b-edit-wide')}</div>
         <strong class="b2b-label-box-count">${box}</strong>
         ${barcodeHtml}
       </div>`;
@@ -889,23 +891,40 @@
 
   function fitB2BLabelPreview(canvas) {
     const sheet = canvas?.querySelector('.b2b-label-sheet');
-    if (!sheet) return;
-    sheet.style.removeProperty('font-size');
-    let sheetSize = Number.parseFloat(window.getComputedStyle(sheet).fontSize) || 14;
-    while ((sheet.scrollHeight > sheet.clientHeight + 1 || sheet.scrollWidth > sheet.clientWidth + 1) && sheetSize > 8) {
-      sheetSize -= 0.5;
+    if (!sheet || !sheet.clientWidth) return;
+    const panels = [...sheet.querySelectorAll('.b2b-label-panel')];
+    const regions = panels.length ? panels : [sheet];
+    sheet.querySelectorAll('[data-label-fit]').forEach(element => {
+      element.style.removeProperty('font-size');
+      element.removeAttribute('data-label-fit');
+    });
+    // Scale with the physical sheet, including narrow editor columns and phones.
+    let sheetSize = sheet.clientWidth / 48;
+    sheet.style.fontSize = `${sheetSize}px`;
+    const overflows = () => regions.some(region => {
+      const bounds = region.getBoundingClientRect();
+      return region.scrollHeight > region.clientHeight + 1 || region.scrollWidth > region.clientWidth + 1
+        || [...region.children].some(child => {
+          const rect = child.getBoundingClientRect();
+          return rect.bottom > bounds.bottom - 2 || rect.right > bounds.right - 2;
+        });
+    });
+    while (overflows() && sheetSize > 2) {
+      sheetSize *= 0.95;
       sheet.style.fontSize = `${sheetSize}px`;
     }
-    sheet.querySelectorAll('.b2b-label-editable, .b2b-label-topline > *, .b2b-label-customer, .b2b-label-standard-po, .b2b-label-box-count, .b2b-label-date').forEach(element => {
-      element.style.removeProperty('font-size');
-      let size = Number.parseFloat(window.getComputedStyle(element).fontSize) || sheetSize;
-      const availableWidth = Math.max(24, element.parentElement?.clientWidth || element.clientWidth || 24);
-      while (element.scrollWidth > availableWidth + 1 && size > 7) {
-        size -= 0.5;
+    // Reference layouts have reserved text boxes between fixed-position fields.
+    sheet.querySelectorAll('.b2b-label-reference > *').forEach(element => {
+      let size = Number.parseFloat(window.getComputedStyle(element).fontSize);
+      while ((element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1) && size > 2) {
+        size *= 0.95;
         element.style.fontSize = `${size}px`;
+        element.dataset.labelFit = 'true';
       }
     });
   }
+
+  let b2bLabelPreviewResizeObserver;
 
   function renderB2BLabelEditor(product = getSelectedB2BProduct(), template = getSelectedB2BTemplate()) {
     const canvas = document.getElementById('b2b-label-editor-canvas');
@@ -926,13 +945,19 @@
     const sheetWidth = width <= 3 && height >= 3 ? 440 : width <= 3 ? 640 : 720;
     canvas.style.setProperty('--b2b-label-ratio', `${width} / ${height}`);
     canvas.style.setProperty('--b2b-label-max-width', `${sheetWidth}px`);
+    if (!b2bLabelPreviewResizeObserver && typeof ResizeObserver !== 'undefined') {
+      b2bLabelPreviewResizeObserver = new ResizeObserver(entries => {
+        entries.forEach(entry => fitB2BLabelPreview(entry.target));
+      });
+    }
+    b2bLabelPreviewResizeObserver?.observe(canvas);
     canvas.innerHTML = b2bLabelEditorHtml(template, getB2BOutputProduct(product), getSelectedB2BDirectory());
     window.requestAnimationFrame(() => fitB2BLabelPreview(canvas));
     if (meta) {
       const productNote = b2bSelectedProductIndex <= -1000
         ? 'Order-derived product text stays with this job'
         : 'Product text saves automatically';
-      meta.innerHTML = `<span>${escapeHtml(template.name || template.template_id)}</span><span>${width} × ${height} in</span><span class="b2b-meta-product">${escapeHtml(productNote)}</span><span class="b2b-meta-run">Print-run text stays with this job</span>`;
+      meta.innerHTML = `<span>${escapeHtml(template.name || template.template_id)}</span><span>${width} Ã— ${height} in</span><span class="b2b-meta-product">${escapeHtml(productNote)}</span><span class="b2b-meta-run">Print-run text stays with this job</span>`;
     }
   }
 
@@ -1141,7 +1166,7 @@
       delete overridePanel.dataset.userOpened;
     }
     setStatus(
-      `Sales Order ${orderNumber} loaded · ${analyticsItems.length} line item(s) · ${b2bOrderLabelJobs.length} label job(s) calculated · ${matchedProducts} matched${unmatchedProducts || ambiguousProducts || defaultedLevelSkus ? ` · ${unmatchedProducts + ambiguousProducts + defaultedLevelSkus} need review` : ''}. Review the batch, then generate all labels.`,
+      `Sales Order ${orderNumber} loaded Â· ${analyticsItems.length} line item(s) Â· ${b2bOrderLabelJobs.length} label job(s) calculated Â· ${matchedProducts} matched${unmatchedProducts || ambiguousProducts || defaultedLevelSkus ? ` Â· ${unmatchedProducts + ambiguousProducts + defaultedLevelSkus} need review` : ''}. Review the batch, then generate all labels.`,
       unmatchedProducts || ambiguousProducts || defaultedLevelSkus ? 'info' : 'success'
     );
   }
@@ -1222,12 +1247,12 @@
       manual: 'your selection',
     };
     const detectedFrom = customerSourceLabels[customerResolution.source] || 'order data';
-    const customerPicker = `<label class="b2b-order-customer-picker"><span>Customer · detected from ${escapeHtml(detectedFrom)}</span><select id="b2b-order-customer-select" onchange="selectB2BOrderCustomer(this.value)">${customerOptions.map(customer => `<option value="${escapeHtml(customer)}" ${customer === b2bSelectedCustomer ? 'selected' : ''}>${escapeHtml(customer)}</option>`).join('')}</select><small>${customerResolution.confidence === 'review' ? 'Please confirm this customer before printing.' : 'Change only if the detected customer is wrong.'}</small></label>`;
+    const customerPicker = `<label class="b2b-order-customer-picker"><span>Customer Â· detected from ${escapeHtml(detectedFrom)}</span><select id="b2b-order-customer-select" onchange="selectB2BOrderCustomer(this.value)">${customerOptions.map(customer => `<option value="${escapeHtml(customer)}" ${customer === b2bSelectedCustomer ? 'selected' : ''}>${escapeHtml(customer)}</option>`).join('')}</select><small>${customerResolution.confidence === 'review' ? 'Please confirm this customer before printing.' : 'Change only if the detected customer is wrong.'}</small></label>`;
     const selectedShipFrom = getSelectedB2BShipFrom();
     const shipFromAddress = String(selectedShipFrom.address || selectedShipFrom.ship_from || '').trim();
     const shipFromName = String(selectedShipFrom.name || destinationRow.ship_from_name || '').trim();
     const billToAddress = String(destinationRow.billing_address || '').trim();
-    const destinationEditor = `<details class="b2b-order-addresses"><summary><span><strong>Order addresses</strong><small>${escapeHtml(destinationName)} · Bill To and Ship To came from this order. Ship From uses the saved default.</small></span><span>Review addresses</span></summary><div class="b2b-order-address-grid"><label class="b2b-order-destination"><span>Ship To · from order${destinationName ? ` · ${escapeHtml(destinationName)}` : ''}</span><textarea id="b2b-order-destination-input" rows="2" placeholder="No Ship To found on this order" oninput="updateB2BOrderDestination(this.value)">${escapeHtml(destinationAddress)}</textarea><small>Order-only override; Product Master and Directory remain unchanged.</small></label><label class="b2b-order-destination"><span>Bill To · from order</span><textarea id="b2b-order-bill-to-input" rows="2" placeholder="No Bill To found on this order" onchange="updateB2BOrderAddress('billing_address', this.value)">${escapeHtml(billToAddress)}</textarea><small>Loaded from the order; changes stay with this run.</small></label><details class="b2b-order-origin"><summary><span>Ship From · saved default</span><strong>${escapeHtml(shipFromName || 'Default origin missing')}</strong><small>${shipFromAddress ? escapeHtml(firstLine(shipFromAddress)) : 'Add an active default Ship From in Customer Directory.'}</small><em>Change for this order</em></summary><div class="b2b-order-origin-fields"><label class="b2b-order-destination"><span>Ship From name</span><input id="b2b-order-ship-from-name" value="${escapeHtml(shipFromName)}" placeholder="Ship-from name" onchange="updateB2BOrderShipFrom('ship_from_name', this.value)"></label><label class="b2b-order-destination"><span>Ship From address</span><textarea id="b2b-order-ship-from-input" rows="2" placeholder="Ship-from address" onchange="updateB2BOrderShipFrom('ship_from', this.value)">${escapeHtml(shipFromAddress)}</textarea><small>Optional run-only override; the saved default is not changed.</small></label></div></details></div></details>`;
+    const destinationEditor = `<details class="b2b-order-addresses"><summary><span><strong>Order addresses</strong><small>${escapeHtml(destinationName)} Â· Bill To and Ship To came from this order. Ship From uses the saved default.</small></span><span>Review addresses</span></summary><div class="b2b-order-address-grid"><label class="b2b-order-destination"><span>Ship To Â· from order${destinationName ? ` Â· ${escapeHtml(destinationName)}` : ''}</span><textarea id="b2b-order-destination-input" rows="2" placeholder="No Ship To found on this order" oninput="updateB2BOrderDestination(this.value)">${escapeHtml(destinationAddress)}</textarea><small>Order-only override; Product Master and Directory remain unchanged.</small></label><label class="b2b-order-destination"><span>Bill To Â· from order</span><textarea id="b2b-order-bill-to-input" rows="2" placeholder="No Bill To found on this order" onchange="updateB2BOrderAddress('billing_address', this.value)">${escapeHtml(billToAddress)}</textarea><small>Loaded from the order; changes stay with this run.</small></label><details class="b2b-order-origin"><summary><span>Ship From Â· saved default</span><strong>${escapeHtml(shipFromName || 'Default origin missing')}</strong><small>${shipFromAddress ? escapeHtml(firstLine(shipFromAddress)) : 'Add an active default Ship From in Customer Directory.'}</small><em>Change for this order</em></summary><div class="b2b-order-origin-fields"><label class="b2b-order-destination"><span>Ship From name</span><input id="b2b-order-ship-from-name" value="${escapeHtml(shipFromName)}" placeholder="Ship-from name" onchange="updateB2BOrderShipFrom('ship_from_name', this.value)"></label><label class="b2b-order-destination"><span>Ship From address</span><textarea id="b2b-order-ship-from-input" rows="2" placeholder="Ship-from address" onchange="updateB2BOrderShipFrom('ship_from', this.value)">${escapeHtml(shipFromAddress)}</textarea><small>Optional run-only override; the saved default is not changed.</small></label></div></details></div></details>`;
     const reviewReason = selectedReviewJob.match_reason
       || (selectedReviewJob.match_status === 'matched' ? 'Exact Product Master match.' : 'Product Master review required.');
     const selectedOutputCount = (selectedReviewGroup?.jobs || []).reduce((total, item) => total + (Number(item.job?.run?.carton_total) || 0), 0);
@@ -1235,9 +1260,9 @@
     const editActionLabel = selectedTemplateIds.length ? 'Edit active label' : 'Choose templates';
     const selectedTemplateCount = selectedTemplateIds.length;
     const selectedLabelCard = uniqueGroups.length
-      ? `<section class="b2b-selected-label-card ${selectedIssue ? 'review' : 'ready'}"><div class="b2b-selected-label-copy"><span>Selected label</span><strong>${escapeHtml(selectedReviewProduct.description || selectedReviewProduct.sku || 'Order label')}</strong><small>${escapeHtml(selectedReviewProduct.sku || 'SKU not set')} · ${escapeHtml(selectedReviewProduct.packaging_level || 'Level not set')} · ${escapeHtml(reviewReason)}</small></div><div class="b2b-selected-label-facts"><div><span>Output</span><strong>${escapeHtml((selectedOutputCount || 0) * selectedTemplateCount)} label unit(s)</strong></div><div><span>Status</span><strong class="b2b-selected-label-state">${selectedIssue ? 'Needs review' : 'Ready'}</strong></div></div><button class="btn-secondary b2b-edit-order-label" type="button" onclick="reviewB2BProductMatch(${selectedReviewIndex})">${escapeHtml(editActionLabel)}</button></section>`
+      ? `<section class="b2b-selected-label-card ${selectedIssue ? 'review' : 'ready'}"><div class="b2b-selected-label-copy"><span>Selected label</span><strong>${escapeHtml(selectedReviewProduct.description || selectedReviewProduct.sku || 'Order label')}</strong><small>${escapeHtml(selectedReviewProduct.sku || 'SKU not set')} Â· ${escapeHtml(selectedReviewProduct.packaging_level || 'Level not set')} Â· ${escapeHtml(reviewReason)}</small></div><div class="b2b-selected-label-facts"><div><span>Output</span><strong>${escapeHtml((selectedOutputCount || 0) * selectedTemplateCount)} label unit(s)</strong></div><div><span>Status</span><strong class="b2b-selected-label-state">${selectedIssue ? 'Needs review' : 'Ready'}</strong></div></div><button class="btn-secondary b2b-edit-order-label" type="button" onclick="reviewB2BProductMatch(${selectedReviewIndex})">${escapeHtml(editActionLabel)}</button></section>`
       : '<section class="b2b-selected-label-card review"><div class="b2b-selected-label-copy"><span>Order label batch</span><strong>No enabled labels found</strong><small>Add or enable the required packaging-level label in Product Master, then reload this order.</small></div></section>';
-    container.innerHTML = `<div class="b2b-resolution-top"><div class="b2b-resolution-heading"><span>Loaded Sales Order ${escapeHtml(loadedOrder)}</span><strong>${uniqueGroups.length || 1} packaging level${uniqueGroups.length === 1 ? '' : 's'} · ${configuredGroupCount} configured · ${incompleteGroupCount} incomplete · ${selectedTemplateJobCount} selected label output${selectedTemplateJobCount === 1 ? '' : 's'}</strong><small>Assign templates in Batch Setup, then review every selected label in the editor queue.</small></div>${customerPicker}</div>${selectedLabelCard}${destinationEditor}`;
+    container.innerHTML = `<div class="b2b-resolution-top"><div class="b2b-resolution-heading"><span>Loaded Sales Order ${escapeHtml(loadedOrder)}</span><strong>${uniqueGroups.length || 1} packaging level${uniqueGroups.length === 1 ? '' : 's'} Â· ${configuredGroupCount} configured Â· ${incompleteGroupCount} incomplete Â· ${selectedTemplateJobCount} selected label output${selectedTemplateJobCount === 1 ? '' : 's'}</strong><small>Assign templates in Batch Setup, then review every selected label in the editor queue.</small></div>${customerPicker}</div>${selectedLabelCard}${destinationEditor}`;
     container.classList.add('is-resolved');
     if (details && !details.dataset.userOpened) details.open = false;
     renderB2BSkuTemplateList(uniqueGroups, selectedReviewIndex);
@@ -1283,7 +1308,7 @@
       return `<div class="b2b-sku-row ${active ? 'active' : ''} ${review ? 'review' : ''}">
         <button type="button" class="b2b-sku-row-label" onclick="reviewB2BProductMatch(${group.firstIndex})">
           <strong>${escapeHtml(jobProduct.sku || jobProduct.customer_item_number || 'SKU not set')}</strong>
-          <small>${escapeHtml(jobProduct.packaging_level || 'Level not set')}${review ? ' · needs review' : ''}</small>
+          <small>${escapeHtml(jobProduct.packaging_level || 'Level not set')}${review ? ' Â· needs review' : ''}</small>
         </button>
         <div class="b2b-sku-row-templates">${templatePickerHtml}</div>
       </div>`;
@@ -1563,7 +1588,7 @@
       productSelect.innerHTML = groups.length
         ? `<option value="">Select product / configuration</option>${groups.map(group => {
             const primary = group.entries.find(entry => entry.row.packaging_level === 'Case')?.row || group.entries[0]?.row || {};
-            const label = [primary.description || primary.sku || primary.customer_item_number || 'Unnamed product', primary.config_id || primary.sku || 'No Product SKU'].join(' — ');
+            const label = [primary.description || primary.sku || primary.customer_item_number || 'Unnamed product', primary.config_id || primary.sku || 'No Product SKU'].join(' â€” ');
             return `<option value="${escapeHtml(group.key)}" ${group.key === b2bSelectedGroupKey ? 'selected' : ''}>${escapeHtml(label)}</option>`;
           }).join('')}`
         : '<option value="">No configurations for this customer</option>';
@@ -1594,10 +1619,10 @@
     const directorySelect = document.getElementById('b2b-directory-select');
     if (directorySelect) {
       const orderAddressOption = b2bResolvedDirectoryFallback?.delivery_address
-        ? `<option value="" ${b2bSelectedDirectoryIndex < 0 ? 'selected' : ''}>Order address — ${escapeHtml(firstLine(b2bResolvedDirectoryFallback.delivery_address))}</option>`
+        ? `<option value="" ${b2bSelectedDirectoryIndex < 0 ? 'selected' : ''}>Order address â€” ${escapeHtml(firstLine(b2bResolvedDirectoryFallback.delivery_address))}</option>`
         : '';
       directorySelect.innerHTML = directoryEntries.length
-        ? `${orderAddressOption}${directoryEntries.map(entry => `<option value="${entry.index}" ${entry.index === b2bSelectedDirectoryIndex ? 'selected' : ''}>${escapeHtml(`${entry.row.name || entry.row.storefront} — ${entry.row.dc || entry.row.record_type}`)}</option>`).join('')}`
+        ? `${orderAddressOption}${directoryEntries.map(entry => `<option value="${entry.index}" ${entry.index === b2bSelectedDirectoryIndex ? 'selected' : ''}>${escapeHtml(`${entry.row.name || entry.row.storefront} â€” ${entry.row.dc || entry.row.record_type}`)}</option>`).join('')}`
         : '<option value="">No directory record; label values remain editable</option>';
     }
     setB2BSelectorVisibility('directory', !loadedOrder && !!product && (directoryEntries.length > 0 || !!b2bResolvedDirectoryFallback?.delivery_address));
@@ -1657,7 +1682,7 @@
       else if (!selectedGroup) summary.textContent = 'Now select the product or configuration for this customer.';
       else if (!product) summary.textContent = 'Choose the packaging level to load its exact product data and label requirements.';
       else if (!template) summary.textContent = 'Choose one or more label templates for this packaging level.';
-      else summary.textContent = `${b2bSelectedTemplateIds.length} template${b2bSelectedTemplateIds.length === 1 ? '' : 's'} selected · ${template.name || template.template_id} is open in the editor · ${template.physical_width_in} × ${template.physical_height_in} in.`;
+      else summary.textContent = `${b2bSelectedTemplateIds.length} template${b2bSelectedTemplateIds.length === 1 ? '' : 's'} selected Â· ${template.name || template.template_id} is open in the editor Â· ${template.physical_width_in} Ã— ${template.physical_height_in} in.`;
     }
     renderB2BAutomaticResolution();
     const title = document.getElementById('b2b-preview-title');
@@ -1937,7 +1962,7 @@
     if (!b2bSelectedCustomer) return ['Select a customer.'];
     if (!b2bSelectedGroupKey) return ['Select a product configuration.'];
     if (!product) return ['Select a packaging level.'];
-    return window.LabelKitWorkflow?.labelWarnings() || ['Checking label information…'];
+    return window.LabelKitWorkflow?.labelWarnings() || ['Checking label informationâ€¦'];
   }
 
   function renderB2BValidation() {
@@ -2098,8 +2123,8 @@
     }
     const button = document.getElementById('b2b-render-button');
     if (button) button.disabled = true;
-    setStatus(needsArchive ? 'Splitting the large B2B label run into numbered PDFs…' : batchMode ? 'Rendering every selected label template…' : 'Rendering B2B label PDF…', 'info');
-    showWorkflowProgress(3, needsArchive ? `Preparing ${estimatedPages.toLocaleString()} pages across ${Math.ceil(estimatedPages / 1000)} PDFs…` : batchMode ? `Preparing ${jobs.length} selected template jobs…` : 'Preparing the selected label job…');
+    setStatus(needsArchive ? 'Splitting the large B2B label run into numbered PDFsâ€¦' : batchMode ? 'Rendering every selected label templateâ€¦' : 'Rendering B2B label PDFâ€¦', 'info');
+    showWorkflowProgress(3, needsArchive ? `Preparing ${estimatedPages.toLocaleString()} pages across ${Math.ceil(estimatedPages / 1000)} PDFsâ€¦` : batchMode ? `Preparing ${jobs.length} selected template jobsâ€¦` : 'Preparing the selected label jobâ€¦');
     try {
       const filenameBase = String(b2bRunFields.order_number || 'order').replace(/[^a-z0-9_-]+/gi, '_');
       const filename = String(outputScope).startsWith('operations') ? operationsDocumentFilename('labels',needsArchive?'zip':'pdf')
@@ -2146,11 +2171,11 @@
         setActivePreviewFormat('rollo');
       }
       ensureCurrent();
-      updateWorkflowProgress(needsArchive ? 'Complete' : 'Opening preview', needsArchive ? 'The numbered PDF parts are ready in the downloaded ZIP.' : 'Opening the completed label preview…');
+      updateWorkflowProgress(needsArchive ? 'Complete' : 'Opening preview', needsArchive ? 'The numbered PDF parts are ready in the downloaded ZIP.' : 'Opening the completed label previewâ€¦');
       renderB2BValidation();
       setStatus(needsArchive
         ? `B2B labels ready: ${Number(pages).toLocaleString()} pages split into ${partCount} numbered PDFs in ${filename}.`
-        : `${batchMode ? `All ${jobs.length} selected template job(s) included. ` : ''}B2B label PDF ready${pages ? ` · ${pages} page${pages === '1' ? '' : 's'}` : ''}. Review warnings are advisory for Admin printing.`, 'success');
+        : `${batchMode ? `All ${jobs.length} selected template job(s) included. ` : ''}B2B label PDF ready${pages ? ` Â· ${pages} page${pages === '1' ? '' : 's'}` : ''}. Review warnings are advisory for Admin printing.`, 'success');
       if (openFullPreview && !needsArchive) {
         resetPreviewSurface();
         await openPreview();

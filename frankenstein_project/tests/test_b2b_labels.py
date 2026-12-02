@@ -68,6 +68,36 @@ class B2BLabelRendererTests(unittest.TestCase):
             },
         }
 
+    def test_long_fields_stay_inside_panels_without_text_collisions(self):
+        for template in self.templates:
+            for barcode in (False, True):
+                with self.subTest(template=template["template_id"], barcode=barcode):
+                    job = self._job(template)
+                    job["product"].update(
+                        description="Silver Tinker Dust Glitter Spray Pump by the Case | Private Label - 25g (48 per case) / 1-10 cases",
+                        sku="EJD106-25GUPMP-PL-48CT",
+                        customer_item_number="EJD106-25GUPMP-PL-48CT",
+                    )
+                    job["run"].update(print_barcode=barcode, carton_start="1", carton_end="1", copies="1")
+                    result = render_b2b_label_pdf(job, template)
+                    with fitz.open(stream=result["pdf_bytes"], filetype="pdf") as document:
+                        page = document[0]
+                        # Default font metric boxes overlap on normally spaced lines.
+                        # Em-height bounds check placement without that false positive.
+                        fitz.TOOLS.set_small_glyph_heights(True)
+                        try:
+                            spans = [span for block in page.get_text("dict")["blocks"]
+                                     for line in block.get("lines", []) for span in line["spans"]]
+                        finally:
+                            fitz.TOOLS.set_small_glyph_heights(False)
+                        for index, span in enumerate(spans):
+                            bounds = fitz.Rect(span["bbox"])
+                            self.assertTrue(page.rect.contains(bounds), span["text"])
+                            for other in spans[index + 1:]:
+                                overlap = bounds & fitz.Rect(other["bbox"])
+                                self.assertLessEqual(overlap.get_area(), 1,
+                                                     (span["text"], other["text"]))
+
     def test_dutch_bros_barcodes_use_panel_width_and_height(self):
         for template in self.templates:
             if not template['template_id'].startswith('DUTCH_'):
@@ -127,7 +157,7 @@ class B2BLabelRendererTests(unittest.TestCase):
                     self.assertIn("2", text)
                     self.assertIn("3", text)
                 elif renderer == "decopac_case_4x6":
-                    self.assertIn("Carton No.  2 of 3", text)
+                    self.assertIn("Carton No. 2 of 3", text)
                 elif renderer in {"generic_1_4x6", "generic_2barcode_4x6"}:
                     self.assertIn("2 of 3", text)
                 else:
@@ -405,7 +435,7 @@ class B2BLabelRendererTests(unittest.TestCase):
             result = render_b2b_label_pdf(job, template)
             with fitz.open(stream=result["pdf_bytes"], filetype="pdf") as doc:
                 text = "".join(page.get_text() for page in doc)
-                self.assertIn("Vanilla Flavor Concentrate", text)
+                self.assertIn("Vanilla Flavor Concentrate", " ".join(text.split()))
                 self.assertIn("24 x 100 mL Bottles", text)
                 self.assertNotIn("Shaker", text)
                 self.assertNotIn("Crown", text)
