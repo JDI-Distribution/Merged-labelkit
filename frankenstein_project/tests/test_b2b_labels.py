@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import io
 import json
 import unittest
@@ -97,6 +98,43 @@ class B2BLabelRendererTests(unittest.TestCase):
                                 overlap = bounds & fitz.Rect(other["bbox"])
                                 self.assertLessEqual(overlap.get_area(), 1,
                                                      (span["text"], other["text"]))
+
+    def test_preview_overrides_reach_every_renderer_without_changing_sources(self):
+        for template in self.templates:
+            with self.subTest(template=template["template_id"]):
+                job = self._job(template)
+                job["run"].update(carton_start="2", carton_end="3", copies="1")
+                job["run"]["preview_edits"] = json.dumps({
+                    "description": "Changed description", "sku": "Changed-SKU",
+                    "label_header": "My custom header", "caption:of": "out of",
+                    "caption:PO #": "Reference", "caption:PO #:": "Reference:",
+                    "caption:PO:": "Reference:", "pack_text": "Edited pack details",
+                    "manufacturer_text": "New manufacturer", "weight_text": "25 oz",
+                })
+                before = copy.deepcopy(job)
+                result = render_b2b_label_pdf(job, template)
+                self.assertEqual(job, before)
+                with fitz.open(stream=result["pdf_bytes"], filetype="pdf") as document:
+                    text = " ".join(document[0].get_text().split())
+                    self.assertIn("Changed description", text)
+                    self.assertIn("out of 3", text)
+                    self.assertIn("2", text)
+                    self.assertIn("3 out of 3", " ".join(document[1].get_text().split()))
+                    if template["renderer_key"] not in {"generic_1_4x6", "generic_2barcode_4x6", "standard_case_4x6", "standard_case_vertical_4x6"}:
+                        self.assertIn("My custom header", text)
+
+    def test_clearing_preview_text_does_not_restore_catalog_defaults(self):
+        template = next(t for t in self.templates if t["renderer_key"] == "mixed_case_3x1_5")
+        job = self._job(template)
+        job["run"].update(carton_start="1", carton_end="1", copies="1",
+                          preview_edits=json.dumps({"label_header": "", "description": "", "sku": "", "caption:SKU:": ""}))
+        result = render_b2b_label_pdf(job, template)
+        with fitz.open(stream=result["pdf_bytes"], filetype="pdf") as document:
+            text = document[0].get_text()
+            self.assertNotIn(job["product"]["description"], text)
+            self.assertNotIn(job["product"]["sku"], text)
+            self.assertNotIn("SKU:", text)
+            self.assertNotIn(job["product"]["storefront"].upper(), text)
 
     def test_dutch_bros_barcodes_use_panel_width_and_height(self):
         for template in self.templates:

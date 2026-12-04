@@ -354,6 +354,11 @@
     return product ? b2bTemplateIdsForJob().map(templateId => ({ job: null, jobIndex: -1, templateId })) : [];
   }
 
+  function b2bManualPreviewKey() {
+    const product = getSelectedB2BProduct();
+    return [product?.storefront || '', product?.config_id || product?.sku || '', product?.packaging_level || ''].join('|');
+  }
+
   function persistB2BActiveRunFields() {
     const templateId = String(b2bSelectedTemplateId || '').trim();
     if (!templateId) return;
@@ -367,8 +372,14 @@
         : String(input.value ?? '');
     });
     const snapshot = { ...b2bRunFields };
+    delete snapshot.preview_edits_by_product;
     const selectedJob = b2bOrderLabelJobs[b2bSelectedOrderJobIndex];
     if (!selectedJob) {
+      const previous = b2bTemplateRunFields[templateId] || {};
+      snapshot.preview_edits_by_product = {
+        ...(previous.preview_edits_by_product || {}),
+        [b2bManualPreviewKey()]: snapshot.preview_edits || '',
+      };
       b2bTemplateRunFields[templateId] = snapshot;
       return;
     }
@@ -392,8 +403,11 @@
       : b2bTemplateRunFields[templateId];
     // Reset first so a label without its own saved run never inherits
     // leftover edits from whichever SKU/template was active before it.
+    delete b2bRunFields.preview_edits;
+    delete b2bRunFields.preview_edits_by_product;
     Object.assign(b2bRunFields, B2B_RUN_FIELD_DEFAULTS);
     if (saved) Object.assign(b2bRunFields, saved);
+    if (!job) b2bRunFields.preview_edits = saved?.preview_edits_by_product?.[b2bManualPreviewKey()] || '';
     const template = b2bLabelTemplates.find(candidate => candidate.template_id === templateId);
     if (!saved && template) {
       b2bRunFields.copies = String(template.default_copies || 1);
@@ -521,7 +535,23 @@
     select.value = selectedValue || '';
   }
 
+  function b2bPreviewEdits(runFields = b2bRunFields) {
+    try {
+      const edits = JSON.parse(runFields?.preview_edits || '{}');
+      return edits && typeof edits === 'object' && !Array.isArray(edits)
+        ? Object.fromEntries(Object.entries(edits).filter(([, value]) => typeof value === 'string')) : {};
+    } catch (_) { return {}; }
+  }
+
+  function b2bEditablePrintValue(field, defaultValue, className = '', context = {}) {
+    return b2bEditableValue({ [field]: defaultValue }, field, 'Enter text', className, context);
+  }
+
   function b2bPreviewValue(product, directory, runFields, ...fields) {
+    const edits = b2bPreviewEdits(runFields || b2bRunFields);
+    for (const field of fields) {
+      if (Object.hasOwn(edits, field)) return edits[field];
+    }
     for (const source of [runFields || b2bRunFields, product || {}, directory || {}]) {
       for (const field of fields) {
         const value = window.LabelKitMasterData.addressValue(field, source?.[field]);
@@ -537,7 +567,7 @@
   }
 
   function b2bPrintBarcodeEnabled(product = getSelectedB2BProduct(), runFields = b2bRunFields) {
-    return parseBooleanLike(runFields?.print_barcode, false) && b2bBarcodeConfigured(product);
+    return parseBooleanLike(runFields?.print_barcode, false) && b2bBarcodeConfigured({ ...product, ...b2bPreviewEdits(runFields) });
   }
 
   function b2bBarcodePreviewHtml(product, context = {}) {
@@ -697,14 +727,14 @@
   }
 
   function b2bEditableValue(product, field, placeholder, className = '', context = {}) {
-    const value = String(product?.[field] ?? '').trim();
-    const editable = !!product && (b2bSelectedProductIndex <= -1000 || hasPermission('table_crud'));
-    return `<span class="b2b-label-editable ${className} ${value ? '' : 'is-empty'} ${editable ? '' : 'is-readonly'}"
+    const edits = b2bPreviewEdits(context.runFields || b2bRunFields);
+    const value = String(Object.hasOwn(edits, field) ? edits[field] : product?.[field] ?? '').trim();
+    return `<span class="b2b-label-editable ${className} ${value ? '' : 'is-empty'}"
       data-b2b-product-edit="${escapeHtml(field)}"
       data-placeholder="${escapeHtml(placeholder)}"
-      contenteditable="${editable ? 'true' : 'false'}"
+      contenteditable="true"
       role="textbox"
-      aria-label="Edit ${escapeHtml(field.replace(/_/g, ' '))}"
+      aria-label="Edit ${escapeHtml(field.replace(/^caption:/, '').replace(/_/g, ' '))}"
       spellcheck="false"
       oninput="fitB2BLabelPreview(this.closest('#b2b-label-editor-canvas'))"
       onkeydown="handleB2BEditorKeydown(event)"
@@ -714,6 +744,9 @@
 
   function b2bEditableRunValue(field, placeholder, className = '', context = {}) {
     const runFields = context.runFields || b2bRunFields;
+    if (!['carton_start', 'carton_end', 'carton_total'].includes(field)) {
+      return b2bEditablePrintValue(field, runFields?.[field] ?? '', className, context);
+    }
     const value = String(runFields?.[field] ?? '').trim();
     return `<span class="b2b-label-editable b2b-label-run-editable ${className} ${value ? '' : 'is-empty'}"
       data-b2b-run-edit="${escapeHtml(field)}"
@@ -731,19 +764,21 @@
   function b2bLabelEditorHtml(template, product, directory, context = {}) {
     const renderer = String(template?.renderer_key || '');
     const runFields = context.runFields || b2bRunFields;
-    const runValue = (...fields) => escapeHtml(b2bPreviewValue(product, directory, runFields, ...fields));
+    product = { ...product, ...b2bPreviewEdits(runFields) };
+    context = { ...context, runFields };
+    const rawValue = (...fields) => b2bPreviewValue(product, directory, runFields, ...fields);
+    const runValue = (...fields) => escapeHtml(rawValue(...fields));
+    const printEdit = (field, value, className = '') => b2bEditablePrintValue(field, value, className, context);
+    const caption = text => printEdit('caption:' + text, text, 'b2b-label-caption');
     const edit = (field, placeholder, className = '') => b2bEditableValue(product, field, placeholder, className, context);
     const runEdit = (field, placeholder, className = '') => b2bEditableRunValue(field, placeholder, className, context);
-    const skuField = String(product?.sku || '').trim() ? 'sku' : 'customer_item_number';
-    const customer = runValue('name', 'storefront') || escapeHtml(template?.customer || 'Customer');
+    const skuField = Object.hasOwn(b2bPreviewEdits(runFields), 'sku') || String(product?.sku || '').trim() ? 'sku' : 'customer_item_number';
+    const customer = rawValue('name', 'storefront') || template?.renderer_options?.customer_default || template?.customer || 'Customer';
+    const header = value => printEdit('label_header', value.toUpperCase());
     const carton = runValue('carton_start') || '1';
     const total = runValue('carton_total') || '1';
-    const box = `Box ${carton} of ${total}`;
-    const dimensions = [
-      edit('length_in', 'Length'),
-      edit('width_in', 'Width'),
-      edit('height_in', 'Height'),
-    ].join('<span class="b2b-label-dimension-times">Ã—</span>');
+    const sequence = (prefix = 'Box') => `${prefix ? caption(prefix) + ' ' : ''}${runEdit('carton_start', 'Start carton')} ${caption('of')} ${runEdit('carton_total', 'Total cartons')}`;
+    const box = sequence(renderer === 'decopac_case_4x6' ? 'Carton No.' : 'Box');
     const options = template?.renderer_options || {};
     const barcodeVisible = b2bPrintBarcodeEnabled(product, runFields);
     const barcodeHtml = b2bBarcodePreviewHtml(product, context);
@@ -763,22 +798,20 @@
           ? `(${product?.case_qty || ''} x ${product.each_net_weight_g}g)`
           : `${product?.case_qty || ''} units per Case`)
         : pounds;
-      const pack = b2bEditableRunValue('pack_text', 'Pack details', '', {
-        ...context, runFields: { ...runFields, pack_text: runFields.pack_text || packDefault },
-      });
+      const pack = printEdit('pack_text', runFields.pack_text || packDefault);
       const panel = withBarcode
         ? `<div class="b2b-label-panel b2b-label-reference b2b-label-generic-barcode">
             <div class="b2b-reference-title">${title}</div>
             <strong class="b2b-reference-pack">${pack}</strong>
-            <strong class="b2b-reference-sku">SKU: ${edit('sku', 'Case SKU')}</strong>
+            <strong class="b2b-reference-sku">${caption('SKU:')} ${edit('sku', 'Case SKU')}</strong>
             ${referenceBarcode}
-            <strong class="b2b-reference-number">${carton} of ${total}</strong>
-            <strong class="b2b-reference-po">PO #${runEdit('po_number', 'Enter PO number')}</strong>
+            <strong class="b2b-reference-number">${sequence('')}</strong>
+            <strong class="b2b-reference-po">${caption('PO #')}${runEdit('po_number', 'Enter PO number')}</strong>
           </div>`
         : `<div class="b2b-label-panel b2b-label-reference b2b-label-generic-plain">
-            <strong class="b2b-reference-box">Box</strong>
-            <strong class="b2b-reference-number">${carton} of ${total}</strong>
-            <strong class="b2b-reference-po">PO #${runEdit('po_number', 'Enter PO number')}</strong>
+            <strong class="b2b-reference-box">${caption('Box')}</strong>
+            <strong class="b2b-reference-number">${sequence('')}</strong>
+            <strong class="b2b-reference-po">${caption('PO #')}${runEdit('po_number', 'Enter PO number')}</strong>
             <div class="b2b-reference-description">${edit('description', 'Product description', 'b2b-edit-wide')}</div>
             <strong class="b2b-reference-weight">${pack}</strong>
           </div>`;
@@ -786,23 +819,23 @@
     }
 
     if (renderer === 'decopac_case_4x6') {
-      const manufacturer = runValue('manufacturer_name', 'name') || 'DECOPAC, INC';
-      const destination = runValue('delivery_address') || 'ANOKA, MN USA';
-      const common = `<div class="b2b-label-topline"><strong>${manufacturer.toUpperCase()}</strong><span>${destination.replace(/\n/g, ' ')}</span></div><div class="b2b-label-rule"></div><div class="b2b-label-row"><b>ITEM #:</b>${edit('customer_item_number', 'Customer item number')}</div><div class="b2b-label-row b2b-label-description"><b>DESCRIPTION:</b>${edit('description', 'Product description', 'b2b-edit-wide')}</div><div class="b2b-label-row"><b>QTY:</b><span>Master Carton of ${edit('case_qty', 'Quantity')}</span></div>`;
+      const manufacturer = rawValue('manufacturer_name', 'name') || 'DECOPAC, INC';
+      const destination = rawValue('delivery_address') || 'ANOKA, MN USA';
+      const common = `<div class="b2b-label-topline"><strong>${header(manufacturer)}</strong><span>${printEdit('delivery_address', destination.replace(/\n/g, ' '))}</span></div><div class="b2b-label-rule"></div><div class="b2b-label-row"><b>${caption('ITEM #:')}</b>${edit('customer_item_number', 'Customer item number')}</div><div class="b2b-label-row b2b-label-description"><b>${caption('DESCRIPTION:')}</b>${edit('description', 'Product description', 'b2b-edit-wide')}</div><div class="b2b-label-row"><b>${caption('QTY:')}</b><span>${caption('Master Carton of')} ${edit('case_qty', 'Quantity')}</span></div>`;
       return `<div class="b2b-label-sheet b2b-label-dual b2b-label-dual-stacked b2b-label-decopac-sheet ${barcodeVisible ? 'has-barcode' : ''}">
-        <div class="b2b-label-panel b2b-label-decopac">${common}${barcodeHtml}<div class="b2b-label-split"><div><b>PO #:</b> ${runEdit('po_number', 'Enter PO number')}</div><div><b>LOT #:</b> ${runEdit('lot_number', 'Enter lot number')}</div><strong>${box}</strong></div><strong class="b2b-label-origin">MADE IN USA</strong></div>
-        <div class="b2b-label-panel b2b-label-decopac">${common}${barcodeHtml}<div class="b2b-label-details"><div><b>NET ITEM:</b> ${edit('each_net_weight_g', 'Weight')} g</div><div><b>NET CASE:</b> ${edit('package_net_weight_g', 'Weight')} g</div><div><b>DIMENSIONS:</b> <span class="b2b-label-dimensions">${dimensions}</span> in</div></div><strong class="b2b-label-box-count">${box}</strong></div>
+        <div class="b2b-label-panel b2b-label-decopac">${common}${barcodeHtml}<div class="b2b-label-split"><div><b>${caption('PO #:')}</b> ${runEdit('po_number', 'Enter PO number')}</div><div><b>${caption('LOT #:')}</b> ${runEdit('lot_number', 'Enter lot number')}</div><strong>${box}</strong></div><strong class="b2b-label-origin">${printEdit('country_of_origin', rawValue('country_of_origin') || 'Made in the USA')}</strong></div>
+        <div class="b2b-label-panel b2b-label-decopac">${common}${barcodeHtml}<div class="b2b-label-details"><div><b>${caption('NET ITEM:')}</b> ${printEdit('item_weight_text', rawValue('each_net_weight_g') ? rawValue('each_net_weight_g') + ' g' : '')}</div><div><b>${caption('NET CASE:')}</b> ${printEdit('case_weight_text', rawValue('package_net_weight_g') ? rawValue('package_net_weight_g') + ' g' : '')}</div><div><b>${caption('DIMENSIONS:')}</b> ${printEdit('dimensions_text', ['length_in', 'width_in', 'height_in'].map(field => rawValue(field)).filter(Boolean).join(' x ') + ' in')}</div></div><strong class="b2b-label-box-count">${box}</strong></div>
       </div>`;
     }
 
     if (renderer === 'disney_case_3x3') {
       return `<div class="b2b-label-sheet b2b-label-square b2b-label-disney ${barcodeVisible ? 'has-barcode' : ''}">
-        <strong class="b2b-label-customer">${customer.toUpperCase()}</strong>
+        <strong class="b2b-label-customer">${header(customer)}</strong>
         <div class="b2b-label-rule"></div>
-        <div class="b2b-label-hero-description">${edit('customer_item_number', 'Customer item')}<span>â€”</span>${edit('description', 'Product description', 'b2b-edit-wide')}</div>
-        <div class="b2b-label-center-row"><b>PO #</b> ${runEdit('po_number', 'Enter PO number')}</div>
+        <div class="b2b-label-hero-description">${edit('customer_item_number', 'Customer item')}<span>${caption('-')}</span>${edit('description', 'Product description', 'b2b-edit-wide')}</div>
+        <div class="b2b-label-center-row"><b>${caption('PO #')}</b> ${runEdit('po_number', 'Enter PO number')}</div>
         <strong class="b2b-label-box-count">${box}</strong>
-        <div class="b2b-label-date-caption">EXPECTED DELIVERY BY</div>
+        <div class="b2b-label-date-caption">${caption('EXPECTED DELIVERY BY')}</div>
         <strong class="b2b-label-date">${runEdit('expected_delivery_date', 'YYYY-MM-DD')}</strong>
         ${barcodeHtml}
       </div>`;
@@ -812,13 +845,13 @@
       const showInvoice = !!options.show_invoice;
       const showBarcode = !!options.show_barcode || barcodeVisible;
       const panel = `<div class="b2b-label-panel b2b-label-square b2b-label-compact ${showBarcode ? 'has-barcode' : ''}">
-        <strong class="b2b-label-customer">${customer.toUpperCase()}</strong>
+        <strong class="b2b-label-customer">${header(customer)}</strong>
         <div class="b2b-label-rule"></div>
-        <div class="b2b-label-hero-description">${edit('description', 'Product description', 'b2b-edit-wide')}</div>
-        <div class="b2b-label-row"><b>SKU:</b>${edit(skuField, 'SKU')}</div>
-        <div class="b2b-label-row"><b>PO:</b>${runEdit('po_number', 'Enter PO number')}</div>
-        ${showInvoice ? `<div class="b2b-label-row"><b>INV:</b>${runEdit('invoice_number', 'Enter invoice number')}</div>` : ''}
-        <div class="b2b-label-row"><b>PACK:</b>${edit('case_qty', 'Pack quantity')}</div>
+        <div class="b2b-label-hero-description">${caption('ITEM:')} ${edit('description', 'Product description', 'b2b-edit-wide')}</div>
+        <div class="b2b-label-row"><b>${caption('SKU:')}</b>${edit(skuField, 'SKU')}</div>
+        <div class="b2b-label-row"><b>${caption('PO:')}</b>${runEdit('po_number', 'Enter PO number')}</div>
+        ${showInvoice ? `<div class="b2b-label-row"><b>${caption('INV:')}</b>${runEdit('invoice_number', 'Enter invoice number')}</div>` : ''}
+        <div class="b2b-label-row"><b>${caption('PACK:')}</b>${edit('case_qty', 'Pack quantity')}</div>
         <strong class="b2b-label-box-count">${box}</strong>
         ${showBarcode ? barcodeHtml : ''}
       </div>`;
@@ -827,24 +860,24 @@
 
     if (renderer === 'fancy_pallet_3x3') {
       return `<div class="b2b-label-sheet b2b-label-square b2b-label-fancy-pallet">
-        <strong class="b2b-label-customer">FANCY SPRINKLES</strong>
+        <strong class="b2b-label-customer">${header('FANCY SPRINKLES')}</strong>
         <div class="b2b-label-rule"></div>
-        <div class="b2b-label-row"><b>DATE:</b>${runEdit('ship_date', 'YYYY-MM-DD')}</div>
-        <div class="b2b-label-row"><b>SKU:</b>${edit(skuField, 'SKU')}</div>
-        <div class="b2b-label-row b2b-label-description"><b>NAME:</b>${edit('description', 'Product description', 'b2b-edit-wide')}</div>
-        <div class="b2b-label-row"><b>QUANTITY:</b>${runEdit('quantity_label', 'Quantity')}</div>
-        <div class="b2b-label-row"><b>LOT CODE:</b>${runEdit('lot_number', 'Lot code')}</div>
-        <div class="b2b-label-row"><b>BB DATE:</b>${runEdit('best_before', 'Best-before date')}</div>
-        <strong class="b2b-label-box-count">Pallet ${carton} of ${total}</strong>
+        <div class="b2b-label-row"><b>${caption('DATE:')}</b>${printEdit('ship_date', rawValue('ship_date', 'expected_delivery_date'))}</div>
+        <div class="b2b-label-row"><b>${caption('SKU:')}</b>${edit(skuField, 'SKU')}</div>
+        <div class="b2b-label-row b2b-label-description"><b>${caption('NAME:')}</b>${edit('description', 'Product description', 'b2b-edit-wide')}</div>
+        <div class="b2b-label-row"><b>${caption('QTY:')}</b>${printEdit('quantity_label', rawValue('quantity_label', 'qty', 'case_qty'))}</div>
+        <div class="b2b-label-row"><b>${caption('LOT CODE:')}</b>${runEdit('lot_number', 'Lot code')}</div>
+        <div class="b2b-label-row"><b>${caption('BB DATE:')}</b>${runEdit('best_before', 'Best-before date')}</div>
+        <strong class="b2b-label-box-count">${sequence('Pallet')}</strong>
       </div>`;
     }
 
     if (renderer === 'mixed_case_3x1_5') {
       return `<div class="b2b-label-sheet b2b-label-strip ${barcodeVisible ? 'has-barcode' : ''}">
-        <div class="b2b-label-topline"><strong>${customer.toUpperCase()}</strong><strong>${box}</strong></div>
+        <div class="b2b-label-topline"><strong>${header(rawValue('storefront') || 'BAKELL MIXED CASE')}</strong><strong>${box}</strong></div>
         <div class="b2b-label-hero-description">${edit('description', 'Product description', 'b2b-edit-wide')}</div>
-        <div class="b2b-label-strip-footer"><span>SKU: ${edit(skuField, 'SKU')}</span><span>${edit('case_qty', 'Qty')} units</span></div>
-        <div class="b2b-label-strip-po">PO: ${runEdit('po_number', 'Enter PO number')}</div>
+        <div class="b2b-label-strip-footer"><span>${caption('SKU:')} ${edit(skuField, 'SKU')}</span>${!barcodeVisible ? `<span>${edit('case_qty', 'Qty')} ${caption('units')}</span>` : ''}</div>
+        <div class="b2b-label-strip-po">${caption('PO:')} ${runEdit('po_number', 'Enter PO number')}</div>
         ${barcodeHtml}
       </div>`;
     }
@@ -853,33 +886,33 @@
       const panel = `<div class="b2b-label-panel b2b-label-standard ${barcodeVisible ? 'has-barcode' : ''}">
         <strong class="b2b-label-box-count">${box}</strong>
         <div class="b2b-label-rule"></div>
-        <strong class="b2b-label-standard-po">PO # ${runEdit('po_number', 'Enter PO number')}</strong>
+        <strong class="b2b-label-standard-po">${caption('PO #')} ${runEdit('po_number', 'Enter PO number')}</strong>
         <div class="b2b-label-standard-description">${edit('description', 'Product description', 'b2b-edit-wide')}</div>
-        <strong class="b2b-label-standard-pack">${edit('case_qty', 'Quantity')} units per case</strong>
-        <div class="b2b-label-standard-sku">SKU: ${edit(skuField, 'SKU')}</div>
+        <strong class="b2b-label-standard-pack">${edit('case_qty', 'Quantity')} ${caption('units per case')}</strong>
+        <div class="b2b-label-standard-sku">${caption('SKU:')} ${edit(skuField, 'SKU')}</div>
         ${barcodeHtml}
       </div>`;
       return `<div class="b2b-label-sheet b2b-label-dual b2b-label-dual-side">${panel}${panel}</div>`;
     }
 
     if (renderer === 'standard_case_vertical_4x6') {
-      const panel = `<div class="b2b-label-panel b2b-label-standard ${barcodeVisible ? 'has-barcode' : ''}"><strong class="b2b-label-box-count">${box}</strong><div class="b2b-label-rule"></div><strong class="b2b-label-standard-po">PO # ${runEdit('po_number', 'Enter PO number')}</strong><div class="b2b-label-standard-description">${edit('description', 'Product description', 'b2b-edit-wide')}</div><strong class="b2b-label-standard-pack">${edit('case_qty', 'Quantity')} units per case</strong><div class="b2b-label-standard-sku">SKU: ${edit(skuField, 'SKU')}</div>${barcodeHtml}</div>`;
+      const panel = `<div class="b2b-label-panel b2b-label-standard ${barcodeVisible ? 'has-barcode' : ''}"><strong class="b2b-label-box-count">${box}</strong><div class="b2b-label-rule"></div><strong class="b2b-label-standard-po">${caption('PO #')} ${runEdit('po_number', 'Enter PO number')}</strong><div class="b2b-label-standard-description">${edit('description', 'Product description', 'b2b-edit-wide')}</div><strong class="b2b-label-standard-pack">${edit('case_qty', 'Quantity')} ${caption('units per case')}</strong><div class="b2b-label-standard-sku">${caption('SKU:')} ${edit(skuField, 'SKU')}</div>${barcodeHtml}</div>`;
       return `<div class="b2b-label-sheet b2b-label-dual b2b-label-dual-stacked">${panel}${panel}</div>`;
     }
 
     if (renderer === 'bulk_further_processing_4x6') {
-      const manufacturer = [runValue('ship_from_name'), runValue('ship_from')].filter(Boolean).join('<br>') || 'Ship From details';
+      const manufacturer = [rawValue('ship_from_name'), rawValue('ship_from')].filter(Boolean).join(' ');
       const weightField = String(product?.gross_weight_lbs || '').trim() ? 'gross_weight_lbs' : 'package_net_weight_g';
       const weightUnit = weightField === 'gross_weight_lbs' ? 'lb' : 'g';
       return `<div class="b2b-label-sheet b2b-label-bulk ${barcodeVisible ? 'has-barcode' : ''}">
-        <strong class="b2b-label-customer">${runEdit('project_name', runValue('name') || 'BULK PACKAGED ITEM', 'b2b-run-project')}</strong>
-        <div class="b2b-label-row"><b>ORDER #:</b>${runEdit('order_number', 'Enter order number')}</div>
-        <div class="b2b-label-row"><b>PO #:</b>${runEdit('po_number', 'Enter PO number')}</div>
-        <div class="b2b-label-row"><b>LOT #:</b>${runEdit('lot_number', 'Enter lot number')}</div>
-        <div class="b2b-label-row b2b-label-description"><b>DESCRIPTION:</b>${edit('description', 'Product description', 'b2b-edit-wide')}</div>
-        <div class="b2b-label-row"><b>ALLERGENS:</b>${runEdit('allergens', 'NONE')}</div>
-        <div class="b2b-label-row"><b>NET WT:</b><span>${edit(weightField, 'Weight')} ${weightUnit}</span></div>
-        <div class="b2b-label-manufacturer"><b>MANUFACTURED BY:</b><span>${manufacturer}</span></div>
+        <strong class="b2b-label-customer">${header(rawValue('project_name', 'name') || 'BULK PACKAGED ITEM')}</strong>
+        <div class="b2b-label-row"><b>${caption('ORDER #:')}</b>${runEdit('order_number', 'Enter order number')}</div>
+        <div class="b2b-label-row"><b>${caption('PO #:')}</b>${runEdit('po_number', 'Enter PO number')}</div>
+        <div class="b2b-label-row"><b>${caption('LOT #:')}</b>${runEdit('lot_number', 'Enter lot number')}</div>
+        <div class="b2b-label-row b2b-label-description"><b>${caption('DESCRIPTION:')}</b>${edit('description', 'Product description', 'b2b-edit-wide')}</div>
+        <div class="b2b-label-row"><b>${caption('ALLERGENS:')}</b>${printEdit('allergens', rawValue('allergens') || 'NONE')}</div>
+        <div class="b2b-label-row"><b>${caption('NET WT:')}</b><span>${printEdit('weight_text', rawValue('net_weight') || (rawValue(weightField) ? rawValue(weightField) + ' ' + weightUnit : ''))}</span></div>
+        <div class="b2b-label-manufacturer"><b>${caption('MANUFACTURED BY:')}</b><span>${printEdit('manufacturer_text', manufacturer)}</span></div>
         <div class="b2b-label-statement">${runEdit('required_statement', 'Bulk Packaged Item â€“ Further Processing and / or Labeling Needed for Retail Sale', 'b2b-edit-wide')}</div>
         <strong class="b2b-label-box-count">${box}</strong>
         ${barcodeHtml}
@@ -913,6 +946,16 @@
       sheetSize *= 0.95;
       sheet.style.fontSize = `${sheetSize}px`;
     }
+    // Fit editable field captions inside their own column, not into the value.
+    sheet.querySelectorAll('.b2b-label-row > b .b2b-label-editable').forEach(element => {
+      const available = element.parentElement.clientWidth;
+      let size = Number.parseFloat(window.getComputedStyle(element).fontSize);
+      while (element.getBoundingClientRect().width > available + 1 && size > 2) {
+        size *= 0.95;
+        element.style.fontSize = `${size}px`;
+        element.dataset.labelFit = 'true';
+      }
+    });
     // Reference layouts have reserved text boxes between fixed-position fields.
     sheet.querySelectorAll('.b2b-label-reference > *').forEach(element => {
       let size = Number.parseFloat(window.getComputedStyle(element).fontSize);
@@ -951,13 +994,13 @@
       });
     }
     b2bLabelPreviewResizeObserver?.observe(canvas);
-    canvas.innerHTML = b2bLabelEditorHtml(template, getB2BOutputProduct(product), getSelectedB2BDirectory());
+    const shipFrom = getSelectedB2BShipFrom();
+    const directory = { ...getSelectedB2BDirectory(), ship_from_name: shipFrom.name || '', ship_from: shipFrom.address || shipFrom.ship_from || '' };
+    canvas.innerHTML = b2bLabelEditorHtml(template, getB2BOutputProduct(product), directory);
     window.requestAnimationFrame(() => fitB2BLabelPreview(canvas));
     if (meta) {
-      const productNote = b2bSelectedProductIndex <= -1000
-        ? 'Order-derived product text stays with this job'
-        : 'Product text saves automatically';
-      meta.innerHTML = `<span>${escapeHtml(template.name || template.template_id)}</span><span>${width} Ã— ${height} in</span><span class="b2b-meta-product">${escapeHtml(productNote)}</span><span class="b2b-meta-run">Print-run text stays with this job</span>`;
+      const productNote = 'All preview text is editable for this label';
+      meta.innerHTML = `<span>${escapeHtml(template.name || template.template_id)}</span><span>${width} Ã— ${height} in</span><span class="b2b-meta-product">${escapeHtml(productNote)}</span><span class="b2b-meta-run">Text overrides stay with this label</span><button type="button" class="btn-secondary" onclick="resetB2BPreviewEdits()">Reset preview text</button>`;
     }
   }
 
@@ -968,12 +1011,30 @@
     }
   }
 
+  function resetB2BPreviewEdits() {
+    b2bRunFields.preview_edits = '';
+    persistB2BActiveRunFields();
+    clearB2BPreview();
+    renderB2BLabelEditor();
+    renderB2BValidation();
+  }
+
   function commitB2BLabelEdit(element) {
     const field = String(element?.dataset?.b2bProductEdit || '');
-    if (!field || (b2bSelectedProductIndex > -1000 && !hasPermission('table_crud'))) return;
+    if (!field) return;
     const value = String(element.innerText || '').replace(/\s+/g, ' ').trim();
-    element.classList.toggle('is-empty', !value);
-    updateB2BProductField(field, value, false);
+    const edits = { ...b2bPreviewEdits(), [field]: value };
+    b2bRunFields.preview_edits = JSON.stringify(edits);
+    persistB2BActiveRunFields();
+    clearB2BPreview();
+    document.querySelectorAll('[data-b2b-product-edit]').forEach(twin => {
+      if (twin.dataset.b2bProductEdit !== field) return;
+      twin.textContent = value;
+      twin.classList.toggle('is-empty', !value);
+    });
+    const state = document.getElementById('b2b-product-save-state');
+    if (state) state.textContent = 'Preview changes saved for this label and print run';
+    renderB2BValidation();
     window.requestAnimationFrame(() => fitB2BLabelPreview(document.getElementById('b2b-label-editor-canvas')));
   }
 
@@ -983,6 +1044,11 @@
     const value = String(element.innerText || '').replace(/\s+/g, ' ').trim();
     element.classList.toggle('is-empty', !value);
     updateB2BRunField(field, value, false);
+    document.querySelectorAll('[data-b2b-run-edit]').forEach(twin => {
+      if (twin.dataset.b2bRunEdit !== field) return;
+      twin.textContent = value;
+      twin.classList.toggle('is-empty', !value);
+    });
     window.requestAnimationFrame(() => fitB2BLabelPreview(document.getElementById('b2b-label-editor-canvas')));
   }
 
@@ -993,6 +1059,7 @@
       ...((template.optional_run_fields || []).map(String)),
       'copies',
       'print_barcode',
+      'preview_edits',
     ]);
   }
 
@@ -1658,6 +1725,7 @@
     if (!loadedOrder) renderB2BManualSkuRow(product, templateResolution);
 
     const template = getSelectedB2BTemplate();
+    if (!loadedOrder) b2bRunFields.preview_edits = b2bTemplateRunFields[b2bSelectedTemplateId]?.preview_edits_by_product?.[b2bManualPreviewKey()] || '';
     if (!loadedOrder && template && b2bCopiesTemplateId !== template.template_id) {
       b2bRunFields.copies = String(template.default_copies || 1);
       b2bRunFields.print_barcode = String(b2bBarcodeConfigured(product));
@@ -1717,6 +1785,7 @@
   }
 
   function selectB2BProduct(value) {
+    persistB2BActiveRunFields();
     b2bSelectedGroupKey = String(value || '');
     if (isB2BTemplateGalleryMode() && b2bSelectedGroupKey) {
       const group = getB2BProductGroups().find(candidate => candidate.key === b2bSelectedGroupKey);
@@ -1740,6 +1809,7 @@
   }
 
   function selectB2BLevel(value) {
+    persistB2BActiveRunFields();
     const entry = getB2BProductEntries().find(candidate => (
       mplProductGroupKey(candidate.row, candidate.index) === b2bSelectedGroupKey
       && normalizePackagingLevel(candidate.row.packaging_level) === normalizePackagingLevel(value)
@@ -1912,6 +1982,11 @@
 
   function updateB2BRunField(field, value, rerenderEditor = true) {
     b2bRunFields[field] = String(value ?? '');
+    document.querySelectorAll('[data-b2b-run-field]').forEach(input => {
+      if (input.dataset.b2bRunField !== field) return;
+      if (input.type === 'checkbox') input.checked = parseBooleanLike(value, false);
+      else input.value = String(value ?? '');
+    });
     persistB2BActiveRunFields();
     updateReviewedOrder(field, value);
     clearB2BPreview();
@@ -1937,6 +2012,9 @@
     b2bRunFieldNames(template).forEach(field => {
       run[field] = runSource[field] ?? '';
     });
+    if (!selectedOrderJob) {
+      run.preview_edits = runSource.preview_edits_by_product?.[b2bManualPreviewKey()] || '';
+    }
     return {
       template_id: templateId,
       template_ids: templateId ? [templateId] : [],
@@ -1947,6 +2025,8 @@
   }
 
   function b2bJobValue(payload, field) {
+    const edits = b2bPreviewEdits(payload.run);
+    if (Object.hasOwn(edits, field)) return edits[field];
     for (const source of [payload.run || {}, payload.product || {}, payload.directory || {}]) {
       const value = source[field];
       if (String(value ?? '').trim()) return window.LabelKitMasterData.addressValue(field, value);

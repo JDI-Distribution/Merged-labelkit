@@ -8,6 +8,17 @@ from labelkit.routes.generation import _refresh_mpl_render_product_master
 
 
 class DocumentRulesTests(unittest.TestCase):
+    def test_label_readiness_uses_print_overrides_including_cleared_values(self):
+        import json
+        template = dict(template_id="T", required_product_fields=["description"], required_run_fields=[])
+        job = dict(template_id="T", product=dict(sku="SKU", description="Catalog description"),
+                   run=dict(preview_edits=json.dumps({"description": ""})))
+        issues = document_readiness("labels", {"jobs": [job]}, [template])["issues"]
+        self.assertTrue(any("description is missing" in issue["message"] for issue in issues))
+        job["product"]["description"] = ""
+        job["run"]["preview_edits"] = json.dumps({"description": "Print-only description"})
+        self.assertTrue(document_readiness("labels", {"jobs": [job]}, [template])["ready"])
+
     def test_auto_fills_remaining_layer_with_next_sku_before_opening_another_pallet(self):
         products = [dict(sku=sku, packaging_level='Case', case_qty='1', length_in='12', width_in='10',
                          height_in='5', gross_weight_lbs=weight, in_packing_list=True)

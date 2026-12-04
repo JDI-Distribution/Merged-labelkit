@@ -7,6 +7,7 @@ import re
 import hashlib
 import json
 
+from pipelines.b2b_labels.renderer import _preview_edits
 from labelkit.product_quality import gtin_check_digit_valid, _positive_number
 from pipelines.kehe.common import _format_lbs, _parse_float, _MPL_PALLET_TARE_LBS, _MPL_PALLET_BUFFER_FACTOR
 from pipelines.kehe.product_master import apply_product_master_to_mpl_draft, _match_product_master_row, sync_mpl_pallet_total_weight
@@ -24,7 +25,8 @@ def document_readiness(kind, draft, templates=()):
         for index, job in enumerate(draft.get('jobs') or []):
             if job.get('print_selected') is False:
                 continue
-            product, run = job.get('product') or {}, job.get('run') or {}
+            edits = _preview_edits(job)
+            product, run = {**(job.get('product') or {}), **edits}, {**(job.get('run') or {}), **edits}
             sku = product.get('sku') or product.get('customer_item_number') or f'Order line {index + 1}'
             template = by_id.get(job.get('template_id'))
             if not template:

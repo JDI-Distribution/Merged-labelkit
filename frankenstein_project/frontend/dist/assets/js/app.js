@@ -486,7 +486,8 @@
     print_barcode: 'false',
     project_name: '',
     allergens: '',
-    required_statement: ''
+    required_statement: '',
+    preview_edits: ''
   });
   let b2bRunFields = { ...B2B_RUN_FIELD_DEFAULTS };
   const B2B_PACKAGING_LEVELS = ['Each', 'Inner Pack', 'Case', 'Master Case', 'Pallet', 'Shipper Contents'];

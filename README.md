@@ -35,6 +35,16 @@ selected product and print job. Pack wording can be edited directly in the
 label preview. Existing product assignments remain compatible with these
 renamed templates.
 
+Every printed text field in the customer-label editor is editable, including
+customer headers, field captions, descriptions, SKU/barcode numbers, origin,
+weight, dimensions, manufacturer text, and print-run wording. Preview text edits
+stay with the selected product, packaging level, template and print run; they do
+not update Product Master or Directory and do not require table-edit permission.
+The final PDF uses those same text overrides. **Reset preview text** restores the
+source values for the active label. Carton numbers remain connected to the actual
+print range and advance for each carton. Product settings remain the separate
+place for authorized shared-catalog changes.
+
 ## How order documents work
 
 ### Order Documents: one page for one or multiple orders

@@ -1415,7 +1415,7 @@ class FrontendDeliveryTests(unittest.TestCase):
         self.assertIn('id="b2b-order-bill-to-input"', javascript)
         self.assertIn("function updateB2BOrderAddress(field, value)", javascript)
         self.assertIn('id="b2b-order-destination-input"', javascript)
-        self.assertIn("Order values stay separate from Product Master", html)
+        self.assertIn("Preview edits stay with this label and print run", html)
         self.assertIn("template_selection_required: templateSelectionRequired", javascript)
         self.assertIn("const unresolvedCount = baseJobs.filter(row => !b2bTemplateIdsForJob(row).length || row.template_selection_required).length", javascript)
         self.assertIn("expandB2BTemplateJobs(baseJobs)", javascript)

@@ -1102,3 +1102,61 @@ test('Ti-Hi controls persist edited limits and Recalculate uses them for real al
   expect(combined.entries[0].hi).toBe(1);
   expect(combined.mpl.items.reduce((sum, item) => sum + Number(item.qty_on_pallet), 0)).toBe(9);
 });
+
+
+test('all printed label text is editable without catalog permissions and survives template navigation', async ({page,request},info) => {
+  const fs = require('node:fs');
+  const writes=[];
+  await page.route('**/api/auth/session',async route=>{
+    const response=await route.fetch();const config=await response.json();
+    config.permissions.table_crud=false;
+    await route.fulfill({json:config});
+  });
+  page.on('request',request=>{if(request.method()==='PUT'&&/\/api\/mpl\/(product-master|directory)/.test(request.url()))writes.push(request.url());});
+  const original=(await (await request.get('/api/mpl/product-master')).json()).rows;
+  await openOperations(page);
+  await page.getByRole('button',{name:'Create Label Without an Order'}).click();
+  await page.getByRole('checkbox',{name:/Mixed Case Strip Label/}).check();
+  await page.waitForFunction(()=>document.querySelectorAll('#b2b-product-select option').length>1);
+  const products=page.locator('#b2b-product-select option');
+  const first=await products.nth(1).getAttribute('value');
+  const second=await products.nth(2).getAttribute('value');
+  await page.selectOption('#b2b-product-select',first);
+  const editor=page.locator('#b2b-label-editor-canvas');
+  // Use the real contenteditable events, including blur persistence.
+  const edit=async(key,value)=>{const target=editor.locator('[data-b2b-product-edit="'+key+'"]');await target.first().fill(value);await target.first().press('Tab');};
+  const description=await editor.locator('[data-b2b-product-edit="description"]').first().innerText();
+  await edit('label_header','My Brand');
+  await edit('description','Print-only custom description');
+  await edit('caption:SKU:','Code:');
+  await edit('po_number','PRINT-PO-123');
+  expect(await page.evaluate(()=>hasPermission('table_crud'))).toBe(false);
+  expect(await page.evaluate(()=>b2bPreviewEdits().label_header)).toBe('My Brand');
+  await page.selectOption('#b2b-product-select',second);
+  await expect(editor.locator('[data-b2b-product-edit="label_header"]').first()).not.toHaveText('My Brand');
+  await page.selectOption('#b2b-product-select',first);
+  await expect(editor.locator('[data-b2b-product-edit="label_header"]').first()).toHaveText('My Brand');
+  await expect(editor.locator('[data-b2b-product-edit="description"]').first()).toHaveText('Print-only custom description');
+  await page.getByRole('checkbox',{name:/GENERIC_1/}).check();
+  await expect(editor.locator('[data-b2b-product-edit="description"]').first()).toHaveText(description);
+  await page.getByRole('button',{name:'Previous label',exact:true}).click();
+  await expect(editor.locator('[data-b2b-product-edit="label_header"]').first()).toHaveText('My Brand');
+  const total = editor.locator('[data-b2b-run-edit="carton_total"]').first();
+  await total.fill('2'); await total.press('Tab');
+  await expect(page.locator('[data-b2b-run-field="carton_total"]')).toHaveValue('2');
+  await page.locator('[data-b2b-run-field="carton_end"]').fill('2');
+  await page.locator('[data-b2b-run-field="copies"]').fill('1');
+  const payload=await page.evaluate(()=>{persistB2BActiveRunFields();return buildB2BPayload();});
+  expect(JSON.parse(payload.run.preview_edits).po_number).toBe('PRINT-PO-123');
+  const rendered=await request.post('/api/b2b/render',{data:payload});
+  expect(rendered.ok()).toBe(true);
+  expect(rendered.headers()['content-type']).toContain('application/pdf');
+  fs.writeFileSync(info.outputPath('edited-label.pdf'),await rendered.body());
+  fs.writeFileSync(info.outputPath('edited-payload.json'),JSON.stringify(payload,null,2));
+  await page.screenshot({path:info.outputPath('editable-preview.png'),fullPage:true});
+  const after=(await (await request.get('/api/mpl/product-master')).json()).rows;
+  expect(after).toEqual(original);expect(writes).toEqual([]);
+  await page.getByRole('button',{name:'Reset preview text',exact:true}).click();
+  await expect(editor.locator('[data-b2b-product-edit="description"]').first()).toHaveText(description);
+  expect(await page.evaluate(()=>b2bPreviewEdits())).toEqual({});
+});
