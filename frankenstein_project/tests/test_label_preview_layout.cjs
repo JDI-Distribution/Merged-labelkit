@@ -2,6 +2,14 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {chromium}=require('@playwright/test');
 const fs=require('fs'),path=require('path');
+
+test('customer-label display text preserves UTF-8 separators', () => {
+ const source=fs.readFileSync(path.join(__dirname,'../frontend/dist/assets/js/b2b-workspace.js'),'utf8');
+ assert.doesNotMatch(source, /\u00c2\u00b7|\u00c3\u2014|\u00e2\u20ac/);
+ const context=require('node:vm').createContext({});
+ require('node:vm').runInContext(source,context);
+ assert.equal(context.b2bTemplateGallerySize({physical_width_in:6,physical_height_in:4}),'6 \u00d7 4 in');
+});
 test('all customer label editors fit desktop and phone panels',async()=>{
  const browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1000,height:900}});
  await page.setContent('<div id="canvas" style="width:720px;--b2b-label-ratio:6/4"></div>');
