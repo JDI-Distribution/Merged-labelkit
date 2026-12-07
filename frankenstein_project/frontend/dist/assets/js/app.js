@@ -55,11 +55,11 @@
       csvName: 'michaels_match_report.csv'
     },
     kehe: {
-      headerName: 'KeHE GS1 · LabelKit',
+      headerName: 'KeHE / PFG North GS1 · LabelKit',
       headerSub: 'ASN XML-only SSCC-18 / GS1-128 labels',
-      titleHtml: 'KeHE GS1 · <span>LabelKit</span>',
+      titleHtml: 'KeHE / PFG North GS1 · <span>LabelKit</span>',
       description: 'Upload your KeHE ASN XML from Infocon to generate a print-ready PDF with one 4 × 6 GS1-128 label per pallet/carton. After each run, the generation report appears below the button and the label preview opens in a popup.',
-      generateTitle: 'Generate KeHE Documents',
+      generateTitle: 'Generate KeHE / PFG North Documents',
       generateSubtitle: 'Create KeHE labels and documents from the uploaded XML.',
       noteHtml: '<strong>Note:</strong> Upload multiple XML files only when multiple POs are being shipped together in the same shipment. Otherwise, upload a single XML file for the individual PO.',
       xmlTitle: 'KeHE ASN File — XML',
