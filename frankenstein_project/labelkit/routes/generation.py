@@ -50,11 +50,20 @@ from pipelines.kehe_pipeline import (
 router = APIRouter()
 
 
-def _get_job(result_id):
-    job = RESULT_JOBS.get(result_id)
+def _get_job(result_id, request=None):
+    local = RESULT_JOBS.get(result_id)
+    if local is not None and not local.get('cloud_batch'):
+        return local
+    if request is not None:
+        from labelkit.routes.michaels_temporary import cloud_enabled, temporary_result
+        if cloud_enabled():
+            remote = temporary_result(result_id, request)
+            if remote is not None or (RESULT_JOBS.get(result_id) or {}).get('cloud_batch'):
+                return remote
+    job = local
     if job is None:
         from labelkit.routes.michaels_temporary import temporary_result
-        job = temporary_result(result_id)
+        job = temporary_result(result_id, request)
     if job and job.get('visit_active') and not job['visit_active']():
         return None
     return job
@@ -68,8 +77,15 @@ def _require_result_owner(request, job):
             raise HTTPException(404, 'Generation result not found.')
 
 
-def _result_pdf_response(result_id, path, **kwargs):
-    saved = _get_job(result_id)
+def _result_pdf_response(result_id, path, saved=None, **kwargs):
+    saved = saved or _get_job(result_id)
+    if saved and saved.get('prepare_file'):
+        try:
+            saved['prepare_file'](path)
+        except BaseException:
+            saved['file_cleanup']()
+            raise
+        return FileResponse(path=path, background=BackgroundTask(saved['file_cleanup']), **kwargs)
     if saved and saved.get('download_acquire'):
         saved['download_acquire']()
         return FileResponse(path=path, background=BackgroundTask(saved['download_release']), **kwargs)
@@ -88,7 +104,7 @@ def _result_pdf_response(result_id, path, **kwargs):
 @router.get("/results/{result_id}/status")
 def get_result_status(request: Request, result_id: str) -> JSONResponse:
     _require_permission(request, "view")
-    job = _get_job(result_id)
+    job = _get_job(result_id, request)
     _require_result_owner(request, job)
     if job is None:
         raise HTTPException(status_code=404, detail="Generation result not found.")
@@ -112,13 +128,13 @@ def get_result_status(request: Request, result_id: str) -> JSONResponse:
 @router.get("/results/{result_id}/report")
 def get_result_report(request: Request, result_id: str) -> JSONResponse:
     _require_permission(request, "view")
-    job = _get_job(result_id)
+    job = _get_job(result_id, request)
     _require_result_owner(request, job)
     if job is None:
         raise HTTPException(404, 'Match report not found.')
     report = RESULT_REPORTS.get(result_id)
     if report is None:
-        job = _get_job(result_id)
+        job = _get_job(result_id, request)
         if job is not None:
             report = job.get("report")
     if report is None:
@@ -129,7 +145,7 @@ def get_result_report(request: Request, result_id: str) -> JSONResponse:
 @router.get("/results/{result_id}/file")
 def get_result_file(request: Request, result_id: str) -> FileResponse:
     _require_permission(request, "view")
-    job = _get_job(result_id)
+    job = _get_job(result_id, request)
     _require_result_owner(request, job)
     if job is None:
         raise HTTPException(status_code=404, detail="Generated file not found.")
@@ -142,7 +158,7 @@ def get_result_file(request: Request, result_id: str) -> FileResponse:
         or KIT_CONFIG.get(kit, KIT_CONFIG["michaels"])["output_filename"]
     )
     return _result_pdf_response(
-        result_id, job["output_path"],
+        result_id, job["output_path"], saved=job,
         media_type=str(job.get("media_type") or "application/pdf"),
         filename=filename,
         headers={"Access-Control-Expose-Headers": "X-Result-Id"},
@@ -152,7 +168,7 @@ def get_result_file(request: Request, result_id: str) -> FileResponse:
 @router.get("/results/{result_id}/preview")
 def get_result_preview(request: Request, result_id: str) -> FileResponse:
     _require_permission(request, "view")
-    job = _get_job(result_id)
+    job = _get_job(result_id, request)
     _require_result_owner(request, job)
     if job is None:
         raise HTTPException(status_code=404, detail="Generated preview not found.")
@@ -160,7 +176,7 @@ def get_result_preview(request: Request, result_id: str) -> FileResponse:
     if job.get("status") not in {"complete", "partial", "discarded"} or not preview_path:
         raise HTTPException(status_code=409, detail="PDF preview is not ready yet.")
     return _result_pdf_response(
-        result_id, preview_path,
+        result_id, preview_path, saved=job,
         media_type="application/pdf",
         filename="michaels_combined_preview.pdf",
         headers={"Access-Control-Expose-Headers": "X-Result-Id"},

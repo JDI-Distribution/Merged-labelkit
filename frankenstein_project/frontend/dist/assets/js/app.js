@@ -3699,8 +3699,8 @@
         if (showGenerationProgress) window.LabelKitGenerationProgress.update(payload.detail, currentResultId);
         const status = await waitForGeneration(currentResultId);
         resultSummary = status.report?.summary || null;
-        if (status.status === 'needs_matching') {
-          window.LabelKitGenerationProgress.pending(status.detail);
+        if (['needs_matching', 'interrupted'].includes(status.status)) {
+          window.LabelKitGenerationProgress.pending(status.detail, status.status === 'interrupted');
           generationStatus(status.detail, 'info');
           return;
         }

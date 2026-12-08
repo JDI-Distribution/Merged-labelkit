@@ -192,13 +192,13 @@ class SessionStore:
             db.execute("INSERT INTO sessions(id,owner,name,expected,ordering) VALUES(?,?,?,?,?)", (session_id, owner, name.strip(), expected, ordering))
         return self.get(session_id, owner)
 
-    def create_run(self, session: dict, inputs: dict, continuation: bool = False) -> dict:
+    def create_run(self, session: dict, inputs: dict, continuation: bool = False, run_id: str | None = None) -> dict:
         # Caller holds the session's OS lock through upload and worker completion.
         if session["active_run"] and not continuation:
             previous = self.load_run(session["active_run"])
             if previous and previous["status"] != "complete":
                 raise HTTPException(409, "Resume the unfinished batch before adding another batch. Its assigned numbers are reserved.")
-        run_id = uuid.uuid4().hex
+        run_id = run_id or uuid.uuid4().hex
         path = self.root / "runs" / run_id
         path.mkdir(parents=True)
         value = dict(result_id=run_id, session_id=session["id"], owner=session["owner"], kit="michaels",
@@ -276,6 +276,11 @@ class ExecutionState:
 
     def save_ocr(self, result) -> None:
         atomic_bytes(self.store.directory(self.session["id"]) / "ocr" / f"{self.ocr_keys[result[0]]}.json", canonical(result[1:]))
+        self.checkpoint()
+
+    def checkpoint(self):
+        if hasattr(self.store, 'checkpoint'):
+            self.store.checkpoint()
 
     def plan(self, matches, document, xml_order) -> None:
         candidates = []
@@ -328,6 +333,8 @@ class ExecutionState:
                 self.plans[key] = row
                 next_number += 1
 
+        self.checkpoint()
+
     def number(self, pack) -> int:
         return self.plans[self.key(pack)]["ordinal"]
 
@@ -363,6 +370,8 @@ class ExecutionState:
             db.execute("UPDATE packing_lists SET bundle_hash=?, printed_total=?, numbering_style=?, status=CASE WHEN status='ready' THEN 'ready' ELSE 'staged' END WHERE session_id=? AND identity=?",
                        (digest(data), self.numbering_total, NUMBERING_STYLE, self.session["id"], self.key(pack)))
 
+        self.checkpoint()
+
     def complete(self, output_path: Path) -> None:
         if not output_path.is_file():
             raise ValueError("The finished download was not saved.")
@@ -374,3 +383,4 @@ class ExecutionState:
                 if not row or not row[0] or not path.is_file() or file_digest(path) != row[0]:
                     raise ValueError("A packing list is not safely saved. Resume this batch before continuing.")
             db.executemany("UPDATE packing_lists SET status='ready' WHERE session_id=? AND identity=?", [(self.session["id"], key) for key in self.plans])
+        self.checkpoint()

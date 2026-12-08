@@ -1,8 +1,9 @@
-"""Temporary batch lifecycle and actual native OCR through HTTP/WebSocket."""
+"""Temporary batch lifecycle and actual native OCR through HTTP."""
 from pathlib import Path
 import time
 import hashlib
 import uuid
+from contextlib import contextmanager
 
 import pytest
 import threading
@@ -16,6 +17,16 @@ from server import app
 from labelkit.routes import michaels_temporary as temporary
 from labelkit.jobs import RESULT_JOBS
 from michaels_fixtures import xml_fixture, shipping
+
+
+@contextmanager
+def http_visit(client, unused_path=None, headers=None):
+    reply=client.post('/michaels/temporary/start',headers=headers)
+    assert reply.status_code==200,reply.text
+    class VisitReply:
+        def receive_json(self):return reply.json()
+    try:yield VisitReply()
+    finally:client.post('/michaels/temporary/'+reply.json()['visit_id']+'/close')
 
 
 def test_atomic_checkpoints_support_concurrent_readers_and_writers():
@@ -42,7 +53,7 @@ def test_atomic_checkpoints_support_concurrent_readers_and_writers():
 def test_partial_output_survives_concurrent_progress_polling(target):
     import pymupdf as fitz
     with TemporaryDirectory() as directory, patch.object(temporary, 'process_root', return_value=Path(directory)):
-        with TestClient(app) as client, client.websocket_connect('/michaels/temporary/live') as socket:
+        with TestClient(app) as client, http_visit(client, '/michaels/temporary/live') as socket:
             visit_id = socket.receive_json()['visit_id']
             url = '/michaels/temporary/' + visit_id
             with fitz.open() as pdf:
@@ -111,7 +122,7 @@ def test_partial_output_survives_concurrent_progress_polling(target):
 def test_visit_lifecycle_and_native_output():
     with TemporaryDirectory() as directory, patch.object(temporary, 'process_root', return_value=Path(directory)):
         with TestClient(app) as client:
-            with client.websocket_connect('/michaels/temporary/live') as socket:
+            with http_visit(client, '/michaels/temporary/live') as socket:
                 visit_id = socket.receive_json()['visit_id']
                 visit = temporary.VISITS[visit_id]
                 url = '/michaels/temporary/' + visit_id
@@ -146,7 +157,7 @@ def test_visit_lifecycle_and_native_output():
             assert client.get('/results/'+result_id+'/file').status_code == 404
             assert result_id not in RESULT_JOBS
             assert result_id not in temporary.RESULT_VISITS
-            with client.websocket_connect('/michaels/temporary/live') as socket:
+            with http_visit(client, '/michaels/temporary/live') as socket:
                 fresh = socket.receive_json()['visit_id']
                 state = client.get('/michaels/temporary/'+fresh).json()
                 assert fresh != visit_id
@@ -165,13 +176,13 @@ def test_beacon_cleanup_waits_for_worker_and_download_references():
         assert visit.root.exists()
         visit.release()
         assert not visit.root.exists()
-        visit.close()  # Socket disconnect after beacon is harmless.
+        visit.close()  # Repeated close after beacon is harmless.
 
 
 def test_parallel_visits_are_independent_and_close_is_owner_scoped():
     with TemporaryDirectory() as directory, patch.object(temporary, 'process_root', return_value=Path(directory)):
         with TestClient(app) as client:
-            with client.websocket_connect('/michaels/temporary/live') as first, client.websocket_connect('/michaels/temporary/live') as second:
+            with http_visit(client, '/michaels/temporary/live') as first, http_visit(client, '/michaels/temporary/live') as second:
                 a,b=first.receive_json()['visit_id'],second.receive_json()['visit_id']
                 assert a!=b
                 response=client.post('/michaels/temporary/'+a,data={'total':'2'},files={'xml_files':('orders.xml',xml_fixture(),'application/xml')})
@@ -188,13 +199,10 @@ def test_parallel_visits_are_independent_and_close_is_owner_scoped():
                 assert client.get('/michaels/temporary/'+b).status_code==200
 
 
-def test_websocket_rejects_cross_origin_browser():
+def test_http_rejects_cross_origin_browser():
     with TestClient(app) as client:
         import pytest
-        from starlette.websockets import WebSocketDisconnect
-        with pytest.raises(WebSocketDisconnect):
-            with client.websocket_connect('/michaels/temporary/live',headers={'origin':'https://elsewhere.example'}):
-                pass
+        assert client.post('/michaels/temporary/start',headers={'origin':'https://elsewhere.example'}).status_code==403
 
 
 def test_process_recovery_deletes_only_abandoned_generated_scratch():
@@ -224,7 +232,7 @@ def test_full_batch_printed_counters_continue_and_keep_separate_outputs_and_brea
     import pymupdf as fitz
     from labelkit.michaels_sessions import digest
     with TemporaryDirectory() as directory, patch.object(temporary,'process_root',return_value=Path(directory)):
-        with TestClient(app) as client, client.websocket_connect('/michaels/temporary/live') as socket:
+        with TestClient(app) as client, http_visit(client, '/michaels/temporary/live') as socket:
             url='/michaels/temporary/'+socket.receive_json()['visit_id']
             xml=xml_fixture((1,2,3)); first_shipping=shipping(1)
             def submit(total,files):
@@ -288,6 +296,6 @@ def test_cloud_feature_switch_keeps_permission_check_first():
 
 def test_same_host_https_origin_works_behind_tls_proxy(tmp_path):
     with patch.object(temporary,'process_root',return_value=tmp_path), TestClient(app) as client:
-        with client.websocket_connect('/michaels/temporary/live',headers={'origin':'https://testserver'}) as socket:
+        with http_visit(client, '/michaels/temporary/live',headers={'origin':'https://testserver'}) as socket:
             visit=socket.receive_json()['visit_id']
             assert client.get('/michaels/temporary/'+visit).status_code==200

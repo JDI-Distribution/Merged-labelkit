@@ -11,8 +11,8 @@ function reportState(){return {total:20,completed:3,has_xml:true,has_pdf:true,ru
   {order_number:1,status:'Matched',tracking:'TRACK1',details:'40001 / 200 / 00001',source:'other.pdf · page 2',note:'Saved'}]}};}
 
 async function openReport(page,state){
- await page.routeWebSocket('**/michaels/temporary/live',socket=>socket.send(JSON.stringify({visit_id:'report-view'})));
- await page.route('**/michaels/temporary/*',route=>route.request().method()==='GET'?route.fulfill({json:state}):route.fulfill({json:{closed:true}}));
+ await page.route('**/michaels/temporary/start',route=>route.fulfill({json:{visit_id:'report-view'}}));
+ await page.route(/\/michaels\/temporary\/(?!start(?:\?|$))[^/]+$/,route=>route.request().method()==='GET'?route.fulfill({json:state}):route.fulfill({json:{closed:true}}));
  await page.goto('/#michaels');
  await expect(page.locator('#michaels-report-controls')).toBeVisible();
  await expect(page.locator('#match-table-body tr')).toHaveCount(6);

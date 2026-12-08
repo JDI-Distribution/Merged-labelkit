@@ -1,7 +1,7 @@
 /* One batch total; the server owns file identity, numbering and completed work. */
 (function (global) {
   const el = id => document.getElementById(id);
-  let endpoint = null, socket = null, visible = false, epoch = 0, phase = 'starting';
+  let endpoint = null, opening = false, visible = false, epoch = 0, phase = 'starting';
   let state = null, available = false, loading = null, lastRefresh = 0, receipt = '';
   const total = () => Number(el('michaels-weekly-total').value);
 
@@ -61,7 +61,7 @@
       } catch (error) {
         if (generation !== epoch) return;
         available = false;
-        phase = 'failed';
+        phase = error.status === 410 ? 'ended' : 'failed';
         status('Could not start this batch: ' + error.message, true);
       }
       draw();
@@ -78,14 +78,14 @@
 
   function leave({discard = true} = {}) {
     epoch++;
-    const oldEndpoint = endpoint, oldSocket = socket, hadVisit = !!(endpoint || socket || state);
-    endpoint = null; socket = null; state = null; available = false; loading = null; receipt = '';
+    const oldEndpoint = endpoint, hadVisit = !!(endpoint || state);
+    endpoint = null; opening = false; state = null; available = false; loading = null; receipt = '';
     if (discard) el('michaels-weekly-total').value = '';
     if (oldEndpoint) {
-      // Best effort on navigation; the socket disconnect is the server's fallback.
+      // Browsers cannot guarantee delivery on crash. Abandoned cloud batches
+      // expire after one hour and are cleaned on subsequent Michaels activity.
       global.navigator.sendBeacon(oldEndpoint + '/close', '');
     }
-    oldSocket?.close();
     if (discard) global.LabelKitGenerationProgress.close();
     if (discard && hadVisit && typeof global.clearMichaelsBatchUploads === 'function') global.clearMichaelsBatchUploads();
   }
@@ -117,45 +117,39 @@
   }
 
   async function enter() {
-    if (socket || !visible) return;
+    if (endpoint || opening || !visible) return;
+    opening = true;
     const generation = ++epoch;
     phase = 'starting';
     status('Connecting…');
     draw();
     if (await openCurrentLocalPreview()) return;
     if (generation !== epoch || !visible) return;
-    const url = new URL('/michaels/temporary/live', global.location.href);
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    const connection = new WebSocket(url);
-    socket = connection;
-    connection.onmessage = event => {
-      if (generation !== epoch) return;
-      const message = JSON.parse(event.data);
+    try {
+      const message = await global.LabelKitAPI.json('/michaels/temporary/start', {method:'POST'}, 0);
+      if (generation !== epoch || !visible) {
+        global.navigator.sendBeacon('/michaels/temporary/' + encodeURIComponent(message.visit_id) + '/close', '');
+        return;
+      }
       endpoint = '/michaels/temporary/' + encodeURIComponent(message.visit_id);
-      refresh();
-    };
-    connection.onclose = () => {
+      await refresh();
+    } catch (error) {
       if (generation !== epoch) return;
-      const hadBatch = !!endpoint;
-      leave({discard:hadBatch});
-      phase = hadBatch ? 'ended' : 'failed';
-      status(hadBatch
-        ? 'Connection lost. This temporary batch has ended. Start a new batch and upload your files again.'
-        : 'Could not connect. Open the current local preview and try again.', true);
+      phase = 'failed';
+      status('Could not start the batch: ' + error.message, true);
       draw();
-    };
-    connection.onerror = () => {
-      if (generation === epoch) status('Could not connect to this server.', true);
-    };
+    } finally { if (generation === epoch) opening = false; }
   }
 
   el('michaels-new-batch').addEventListener('click', () => {
     if (global.LabelKitGenerationProgress.isActive()) return;
+    if (phase === 'failed' && endpoint) { refresh(true); return; }
     if (state && !global.confirm('Discard this temporary batch and start at Order 1? Download anything you need first.')) return;
     leave({discard: phase !== 'failed'}); draw(); enter();
   });
   global.addEventListener('pagehide', leave);
   global.addEventListener('pageshow', event => { if (event.persisted && visible) enter(); });
+  global.setInterval(() => { if (visible && endpoint) refresh(); }, 15000);
 
   el('michaels-weekly-total').addEventListener('input', draw);
   el('michaels-weekly-download').addEventListener('click', () => global.generate({ viewResult: state.saved_result_id || state.run.result_id }));

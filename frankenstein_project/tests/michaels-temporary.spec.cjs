@@ -1,10 +1,9 @@
 const {test,expect}=require('@playwright/test');
 
-test('real live connection discards uploaded batch on reload and navigation',async({page,request})=>{
+test('real HTTP visit discards uploaded batch on reload and navigation',async({page,request})=>{
   const visits=[];
-  page.on('websocket',socket=>socket.on('framereceived',event=>{
-    try {const message=JSON.parse(event.payload);if(message.visit_id)visits.push(message.visit_id);}catch{}
-  }));
+  await page.route('**/assets/local-preview.json', route=>route.fulfill({status:404}));
+  page.on('response',async response=>{if(response.url().endsWith('/michaels/temporary/start') && response.ok())visits.push((await response.json()).visit_id);});
   const xml='<ASN><SegmentRef ID="BSN"><Element Pos="02" Value="TEST"/></SegmentRef><HL-LOOP><SegmentRef ID="HL"><Element Pos="03" Value="O"/></SegmentRef><SegmentRef ID="PRF"><Element Pos="01" Value="40000001"/></SegmentRef></HL-LOOP><HL-LOOP><SegmentRef ID="HL"><Element Pos="03" Value="P"/></SegmentRef><SegmentRef ID="MAN"><Element Pos="02" Value="000000000000000001"/></SegmentRef><SegmentRef ID="REF"><Element Pos="02" Value="1Z999AA10123456781"/></SegmentRef></HL-LOOP></ASN>';
   await page.goto('/#michaels');
   await expect.poll(()=>visits.length).toBe(1);

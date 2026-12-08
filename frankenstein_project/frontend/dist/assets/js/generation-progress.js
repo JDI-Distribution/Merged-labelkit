@@ -196,17 +196,19 @@
     if (!active) element('generation-progress-dialog').hidden = true;
   }
 
-  function pending(detail) {
+  function pending(detail, interrupted = false) {
     active = false;
     stopTimer();
     const dialog = element('generation-progress-dialog');
-    dialog.dataset.state = 'needs_matching';
+    dialog.dataset.state = interrupted ? 'interrupted' : 'needs_matching';
     dialog.setAttribute('aria-busy', 'false');
-    element('generation-progress-title').textContent = 'Waiting for matches';
-    element('generation-progress-note').textContent = 'Add the missing XML or shipping-label PDFs and generate again. Saved files and completed orders are reused automatically; unmatched orders are not counted.';
+    element('generation-progress-title').textContent = interrupted ? 'Continue batch to resume' : 'Waiting for matches';
+    element('generation-progress-note').textContent = interrupted
+      ? 'Choose Continue batch to resume from saved checkpoints. Completed orders keep their original numbers; unfinished work is retried.'
+      : 'Add the missing XML or shipping-label PDFs and generate again. Saved files and completed orders are reused automatically; unmatched orders are not counted.';
     element('generation-progress-stage').textContent = detail;
-    element('generation-phase-title').textContent = 'Pending XML matches';
-    element('generation-phase-count').textContent = 'No printable matches yet';
+    element('generation-phase-title').textContent = interrupted ? 'Saved progress available' : 'Pending XML matches';
+    element('generation-phase-count').textContent = interrupted ? 'Continue to finish remaining work' : 'No printable matches yet';
     element('generation-progress-bar').hidden = true;
     element('generation-progress-actions').hidden = false;
     element('generation-progress-download').hidden = true;
@@ -230,14 +232,14 @@
         continue;
       }
       onUpdate(data);
-      if (['complete', 'partial', 'needs_matching'].includes(data.status)) return data;
+      if (['complete', 'partial', 'needs_matching', 'interrupted'].includes(data.status)) return data;
       if (data.status === 'error') {
         const error = new Error(data.detail || 'Generation failed.');
         error.jobFailed = true;
         error.report = data.report;
         throw error;
       }
-      await sleep(500);
+      await sleep(2000);
     }
   }
 

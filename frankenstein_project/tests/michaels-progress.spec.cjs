@@ -1,15 +1,15 @@
 const { test, expect } = require('@playwright/test');
 
 test.beforeEach(async ({ page }) => {
-  await page.routeWebSocket('**/michaels/temporary/live', socket => socket.send(JSON.stringify({visit_id:'browser-visit'})));
+  await page.route('**/michaels/temporary/start', route => route.fulfill({json:{visit_id:'browser-visit'}}));
   await page.route('**/michaels/temporary/*/close', route => route.fulfill({json:{closed:true}}));
-  await page.route('**/michaels/temporary/*', route => route.request().method() === 'GET'
+  await page.route(/\/michaels\/temporary\/(?!start(?:\?|$))[^/]+$/, route => route.request().method() === 'GET'
     ? route.fulfill({ json: { total: null, completed: 0, remaining: null, missing: [], has_xml: false, has_pdf: false, run: null } })
     : route.fallback());
 });
 
 async function postJob(page, handler) {
-  await page.route('**/michaels/temporary/*', route => route.request().method() === 'POST' ? handler(route) : route.fallback());
+  await page.route(/\/michaels\/temporary\/(?!start(?:\?|$))[^/]+$/, route => route.request().method() === 'POST' ? handler(route) : route.fallback());
 }
 
 function fixturePdf() {
@@ -195,7 +195,7 @@ test('weekly screen asks only for total, keeps old files and identifies remainin
     rows:[{order_number:1,status:'Matched',tracking:'1Z999AA10123456781',details:'40000001 / 100 / 000000000000000001',source:'weekly.xml',note:'Saved'},
           {status:'XML needed',tracking:'1Z999AA10123456783',details:'40000003',source:'third.pdf · page 2',note:'Pending XML match'},
           {status:'Shipping label needed',tracking:'1Z999AA10123456784',details:'SSCC: 000000000000000004',source:'weekly.xml',note:'Pending shipping label'}]};
-  await page.route('**/michaels/temporary/*', route => {
+  await page.route(/\/michaels\/temporary\/(?!start(?:\?|$))[^/]+$/, route => {
     if(route.request().method()==='GET') return route.fulfill({json:state});
     submissions++;
     expect(route.request().postData()).toContain('500');
@@ -245,11 +245,9 @@ test('weekly screen asks only for total, keeps old files and identifies remainin
 
 test('leaving, reloading and starting again discard the temporary batch', async ({ page }) => {
   let visits=0, closed=0;
-  await page.routeWebSocket('**/michaels/temporary/live', socket => {
-    socket.send(JSON.stringify({visit_id:'visit-'+(++visits)}));
-  });
+  await page.route('**/michaels/temporary/start', route => route.fulfill({json:{visit_id:'visit-'+(++visits)}}));
   await page.route('**/michaels/temporary/*/close', route => { closed++; return route.fulfill({json:{closed:true}}); });
-  await page.route('**/michaels/temporary/*', route => route.fulfill({json:{total:null,completed:0,has_xml:visits===1,has_pdf:false,run:null}}));
+  await page.route(/\/michaels\/temporary\/(?!start(?:\?|$))[^/]+$/, route => route.fulfill({json:{total:null,completed:0,has_xml:visits===1,has_pdf:false,run:null}}));
   await page.goto('/#michaels');
   await expect.poll(()=>visits).toBe(1);
   await page.locator('#michaels-weekly-total').fill('500');
@@ -292,12 +290,9 @@ test('fresh panel hides empty counters and uses the first-generation action', as
 
 test('failed initial connection does not claim a batch was discarded and can retry',async({page})=>{
   let connections=0;
-  await page.routeWebSocket('**/michaels/temporary/live', socket => {
-    if(++connections===1) return socket.close({code:1011});
-    socket.send(JSON.stringify({visit_id:'retry-visit'}));
-  });
+  await page.route('**/michaels/temporary/start', route => ++connections===1 ? route.fulfill({status:503,json:{detail:'Storage unavailable'}}) : route.fulfill({json:{visit_id:'retry-visit'}}));
   await page.goto('/#michaels');
-  await expect(page.locator('#michaels-weekly-status')).toContainText('Could not connect');
+  await expect(page.locator('#michaels-weekly-status')).toContainText('Could not start the batch');
   await expect(page.locator('#michaels-weekly-status')).not.toContainText('discarded');
   await expect(page.locator('#michaels-new-batch')).toHaveText('Try again');
   await expect(page.locator('#michaels-weekly-total')).toBeEnabled();
@@ -324,7 +319,7 @@ test('file-access failure stays inside the inline panel and fits narrow screens'
 
 
 test('XML needed compares the editable batch total with unique XML orders',async({page})=>{
-  await page.route('**/michaels/temporary/*',route=>route.request().method()==='GET'?route.fulfill({json:{
+  await page.route(/\/michaels\/temporary\/(?!start(?:\?|$))[^/]+$/,route=>route.request().method()==='GET'?route.fulfill({json:{
     total:750,completed:100,has_xml:true,has_pdf:true,run:null,
     report:{weekly:true,summary:{weekly_total:750,matched_pages:100,remaining:650,xml_orders:738,xml_needed:12,shipping_needed:638},
       rows:[{status:'XML match needed',tracking:'UNKNOWN',source:'labels.pdf',note:'Review match'},
@@ -357,4 +352,14 @@ test('XML and PDF inputs share a desktop row with the batch total visible below'
   await page.screenshot({path:info.outputPath('side-by-side-inputs-desktop.png')});
   await page.setViewportSize({width:390,height:844});
   expect(await page.locator('.upload-grid').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+});
+const interrupted='shared-interrupted';
+test('interrupted shared execution offers Continue and retains the batch',async({page})=>{
+  await postJob(page,route=>route.fulfill({json:{result_id:interrupted}}));
+  await page.route('**/results/'+interrupted+'/status',route=>route.fulfill({json:{status:'interrupted',detail:'Execution stopped. Continue batch will reuse saved progress.'}}));
+  await upload(page);
+  await expect(page.locator('#generation-progress-title')).toHaveText('Continue batch to resume');
+  await expect(page.locator('#generation-progress-note')).toContainText('original numbers');
+  await expect(page.locator('#btn-generate')).toBeEnabled();
+  await expect(page.locator('#michaels-weekly-total')).toHaveValue('500');
 });

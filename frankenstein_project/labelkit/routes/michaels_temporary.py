@@ -1,7 +1,7 @@
-"""Visit-scoped Michaels scratch files. No saved history or cloud writes.
+"""HTTP visit control with local scratch files or shared Catalyst checkpoints.
 
-The live connection owns the visit; disconnect closes access immediately. HTTP
-uploads, workers and downloads hold references until safe deletion is possible.
+HTTP start/close requests own the visit. Expired batches are swept on activity.
+Local uploads, workers and downloads hold references until deletion is safe.
 """
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,8 +11,9 @@ import tempfile
 import threading
 import uuid
 import hashlib
+import time
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 
 from labelkit.michaels_sessions import SessionLock, SessionStore
 from labelkit.jobs import RESULT_JOBS, RESULT_REPORTS, RESULT_JOBS_LOCK
@@ -88,6 +89,7 @@ class Visit:
     def __init__(self, owner):
         self.id, self.owner = uuid.uuid4().hex, owner
         self.closed, self.references = False, 0
+        self.last_seen = time.time()
         self.root = process_root() / self.id
         self.store = VisitStore(self, self.root)
         with MUTEX:
@@ -137,7 +139,10 @@ class Visit:
                 LOGGER.exception('Could not remove temporary Michaels scratch folder; startup recovery will retry.')
 
 
-def temporary_result(result_id):
+def temporary_result(result_id, request=None):
+    if request is not None and cloud_enabled():
+        from labelkit import michaels_cloud_http as cloud
+        return cloud.result(request, result_id, actor(request), process_root())
     with MUTEX:
         visit = RESULT_VISITS.get(result_id)
         if visit is None or visit.closed:
@@ -148,6 +153,10 @@ def temporary_result(result_id):
 
 def actor(connection, permission='view'):
     _require_permission(connection, permission)
+    if isinstance(connection, Request) and connection.method == 'POST':
+        origin = connection.headers.get('origin')
+        if origin and not same_origin(origin, connection):
+            raise HTTPException(403, 'Batch requests must come from this application.')
     local = LABELKIT_CONFIG_PROFILE == 'local' and not is_catalyst_runtime()
     if not env_bool('MICHAELS_TEMPORARY_BATCHES', local):
         raise HTTPException(503, 'Temporary Michaels batches are disabled for this service.')
@@ -161,7 +170,28 @@ def visit_for(request, visit_id, permission='view'):
         visit = VISITS.get(visit_id)
         if visit is None or visit.owner != owner:
             raise HTTPException(410, 'This temporary batch ended. Enter Michaels to start fresh.')
+        if time.time() - visit.last_seen >= 3600:
+            visit.close()
+            raise HTTPException(410, 'This inactive batch expired. Start a new batch.')
+        visit.last_seen = time.time()
         return visit
+
+
+def cloud_enabled():
+    return LABELKIT_CONFIG_PROFILE == 'catalyst' or is_catalyst_runtime()
+
+
+@router.post('/start')
+def start(request: Request):
+    owner = actor(request, 'generate')
+    if cloud_enabled():
+        from labelkit import michaels_cloud_http as cloud
+        return cloud.start(request, owner)
+    with MUTEX:
+        for old in list(VISITS.values()):
+            if time.time() - old.last_seen >= 3600:
+                old.close()
+    return {'visit_id': Visit(owner).id}
 
 
 def same_origin(origin, connection):
@@ -172,32 +202,11 @@ def same_origin(origin, connection):
     return value.scheme in {'http','https'} and value.netloc.lower() == connection.headers.get('host','').lower()
 
 
-@router.websocket('/live')
-async def live(websocket: WebSocket):
-    visit = None
-    try:
-        owner = actor(websocket, 'generate')
-        # Browsers send Origin for WebSocket handshakes; permit only same-origin.
-        origin = websocket.headers.get('origin')
-        if origin and not same_origin(origin, websocket):
-            await websocket.close(code=1008)
-            return
-        await websocket.accept()
-        visit = Visit(owner)
-        await websocket.send_json({'visit_id': visit.id})
-        while True:
-            await websocket.receive_text()
-    except WebSocketDisconnect:
-        pass
-    except HTTPException:
-        await websocket.close(code=1008)
-    finally:
-        if visit is not None:
-            visit.close()
-
-
 @router.get('/{visit_id}')
 def overview(request: Request, visit_id: str):
+    if cloud_enabled():
+        from labelkit import michaels_cloud_http as cloud
+        return cloud.overview(request, visit_id, actor(request))
     with visit_for(request, visit_id).hold() as visit:
         return batches.overview(visit.store, visit.owner, 'current')
 
@@ -206,11 +215,18 @@ def overview(request: Request, visit_id: str):
 async def process(request: Request, visit_id: str, total: int = Form(...),
                   xml_files: list[UploadFile] | None = File(None),
                   pdf_files: list[UploadFile] | None = File(None)):
+    if cloud_enabled():
+        from labelkit import michaels_cloud_http as cloud
+        return await cloud.submit(request, visit_id, actor(request, 'generate'), total, xml_files, pdf_files, process_root())
     with visit_for(request, visit_id, 'generate').hold() as visit:
         return await process_sources(visit.store, visit.owner, 'current', total, xml_files, pdf_files)
 
 
 @router.post('/{visit_id}/close')
 def close(request: Request, visit_id: str):
+    if cloud_enabled():
+        from labelkit import michaels_cloud_http as cloud
+        cloud.repository(request).close(visit_id, actor(request))
+        return {'closed': True}
     visit_for(request, visit_id).close()
     return {'closed': True}

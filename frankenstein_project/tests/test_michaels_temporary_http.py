@@ -1,4 +1,4 @@
-"""Actual HTTP/WebSocket acceptance for temporary Michaels visits."""
+"""Actual HTTP acceptance for temporary Michaels visits."""
 import io
 import json
 import os
@@ -13,7 +13,7 @@ import zipfile
 
 import pymupdf as fitz
 import pytest
-from websockets.sync.client import connect
+from contextlib import contextmanager
 
 from pipelines.michaels.common import _resolve_tesseract_cmd, _resolve_poppler_bin_dir
 from michaels_fixtures import xml_fixture, shipping
@@ -30,6 +30,11 @@ def test_native_http_continuation_and_disconnect(tmp_path):
         value=urllib.request.Request(base+path,data=data,headers={'Content-Type':content_type})
         with urllib.request.urlopen(value,timeout=15) as response:return response.read()
     def json_get(path):return json.loads(request(path))
+    @contextmanager
+    def live_visit():
+        value=json.loads(request('/michaels/temporary/start',b''))
+        try:yield value
+        finally:request('/michaels/temporary/'+value['visit_id']+'/close',b'')
     def submit(visit,pdf,name,xml=None):
         boundary='TemporaryNativeQA';chunks=[f'--{boundary}\r\nContent-Disposition: form-data; name="total"\r\n\r\n3\r\n'.encode()]
         files=[('pdf_files',name,'application/pdf',pdf)]
@@ -52,8 +57,8 @@ def test_native_http_continuation_and_disconnect(tmp_path):
             except OSError:
                 assert time.monotonic()<deadline,'QA server did not start'
                 time.sleep(.1)
-        with connect(f'ws://127.0.0.1:{port}/michaels/temporary/live',origin=base) as live:
-            visit=json.loads(live.recv())['visit_id']
+        with live_visit() as live:
+            visit=live['visit_id']
             first=submit(visit,shipping(1),'US.pdf',xml_fixture((1,2,3)))
             second=submit(visit,shipping(2),'CAN.pdf')
             assert json_get('/michaels/temporary/'+visit)['completed']==2

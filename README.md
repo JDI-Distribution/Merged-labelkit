@@ -5,7 +5,8 @@ LabelKit is JDI Distribution's internal document-production application for sale
 Michaels uses a temporary batch for each visit. It reuses accepted files and OCR,
 continues unique packing-list numbers, and shows partial output plus missing-file
 warnings in one searchable, sortable table. Leaving or reloading clears the batch.
-No Michaels order history is stored in Catalyst Data Store, File Store or Stratus.
+No permanent Michaels order history is retained. Temporary cloud checkpoints
+follow the visit and inactivity cleanup policy described below.
 
 The primary workflow is **Order Documents**. It loads one or multiple sales orders and reuses each order's reviewed data for labels, the Master Packing List, Ti-Hi, and pallet labels. Manual packing-list and manual-label workflows are available from the same page.
 
@@ -84,28 +85,54 @@ clear with the temporary visit. Progress, page counts, elapsed time, download an
 preview actions appear inline, without a progress popup.
 
 Download output before leaving Michaels, closing/reloading the page, or starting
-a new batch. Separate browser tabs have separate batches. Scratch XML/PDFs,
-checkpoints and output live only in the server's temporary visit directory.
-Disconnect revokes access; deletion waits for active uploads, workers and
-downloads to release the files. Unexpected network loss is detected by the live
-connection. A server kill can leave scratch files until the next process reclaims
-abandoned directories; it does not provide restart recovery to the browser.
+a new batch. Separate tabs have separate batches. Batch control uses ordinary
+HTTP requests; the page refreshes progress and keeps its visit active while open.
+A temporary network problem does not discard a Catalyst batch.
 
-**Development deployment blocker (December 8, 2026):** the
-`2026.12.08-michaels-batches.1` candidate passes local Docker checks, but its
-WebSocket upgrade is not passed through the tested AppSail public gateway. The
-same image returns WebSocket HTTP 403 for `/health` locally and ordinary HTTP 200
-through AppSail. Temporary Michaels batches cannot open through that transport.
-Do not promote this candidate; a compatible transport is still required. The
-previous Development image is `2026.12.04-text-encoding.1` (`53aa246`).
+Locally, XML/PDFs and SQLite checkpoints remain in a temporary visit directory.
+On Catalyst, the `MichaelsTemporaryBatches` Data Store table holds owner-scoped
+batch/result pointers and execution leases; a private Stratus bucket named
+`jdi-labelkit-michaels-temporary` stores file chunks and checkpoint manifests.
+The existing SDK/authentication is used. Do not use the retired File Store.
 
-The candidate Docker image enables the authenticated temporary endpoint with
-`MICHAELS_TEMPORARY_BATCHES=1`. Authentication and existing roles still apply.
-The flow uses an AppSail-instance-local live connection and temporary files;
-instance replacement loses the visit. Do not describe this as durable cloud
-resume or shared multi-instance storage. Verify the live connection and an
-authenticated partial/continuation workflow on the actual Development deployment
-before production promotion. No new permanent tables or buckets are required.
+Create the table in Development before deploying this code, with these columns:
+
+| Column | Type | Constraints |
+| --- | --- | --- |
+| BatchID | varchar(32) | Unique, mandatory |
+| ParentID | varchar(32) | Mandatory |
+| Owner | varchar(320) | Mandatory |
+| Revision | varchar(32) | Mandatory |
+| Payload | text | Mandatory |
+
+Create the private Stratus bucket in the same project/environment. Keep public
+access and versioning disabled for these disposable objects. Only the server
+accesses the bucket/table; do not grant browser users direct table or bucket
+access. Existing application role checks and per-batch owner checks still apply.
+The Docker image enables the endpoint with `MICHAELS_TEMPORARY_BATCHES=1`.
+
+Workers publish completed OCR, numbering and output checkpoints using a
+conditional revision update. A renewable execution lease is refreshed every
+10 seconds. A worker that stops renewing can be replaced after 120 seconds;
+this is a recovery lock, not a job-duration limit. Continue rehydrates the
+shared ledger, reuses completed work and retries unfinished work. Older workers
+cannot publish over a replacement worker. Cloud storage availability, capacity
+and authenticated conditional-update behavior must be verified on Catalyst.
+
+Normal navigation revokes the batch and requests deletion. Stratus prefix
+deletion can be asynchronous; closed pointers remain until cleanup confirms
+that their files are gone and in-flight execution has had time to stop.
+User-selected retention is **one hour of inactivity**, with cleanup on the next
+Michaels activity, not a scheduled job. Therefore idle cloud files can remain
+past one hour until that next activity occurs. There is no order-history UI and
+no resume after deliberately leaving/reloading Michaels. Local restarts lose
+local visits; cloud instance replacement can recover published checkpoints.
+
+Release `2026.12.08-michaels-batches.1` used a WebSocket-only visit and failed
+AppSail transport acceptance; do not promote it. Its verified rollback is
+`2026.12.04-text-encoding.1` (`53aa246`). The HTTP/shared-storage replacement must
+pass authenticated Development partial/continuation and cleanup acceptance
+before production promotion.
 
 ## How order documents work
 
@@ -579,7 +606,7 @@ Backend responsibilities:
 - `labelkit/routes/`: feature routers (`system`, `reference`, `b2b`, `orders`, `drafts`, `generation`).
 - `labelkit/runtime.py`: configuration, authentication glue, and Catalyst datastore access.
 - `labelkit/jobs.py`: in-memory result jobs and background generation workers.
-- `labelkit/routes/michaels_temporary.py`: authenticated visit lifecycle, temporary storage cleanup and batch HTTP endpoints.
+- `labelkit/routes/michaels_temporary.py`: HTTP visit lifecycle, local cleanup and cloud adapter dispatch.
 - `labelkit/michaels_processing.py`: deduplicated cumulative uploads and worker admission.
 - `labelkit/michaels_sessions.py`, `michaels_weekly.py`: temporary checkpoint ledger, stable numbering and inventory/report calculations; internal names retain compatibility.
 - `labelkit/product_store.py`, `directory_store.py`, `draft_store.py`, `audit_log.py`: persistence.
