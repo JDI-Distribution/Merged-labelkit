@@ -91,7 +91,15 @@ downloads to release the files. Unexpected network loss is detected by the live
 connection. A server kill can leave scratch files until the next process reclaims
 abandoned directories; it does not provide restart recovery to the browser.
 
-The Docker image enables the authenticated temporary endpoint with
+**Development deployment blocker (December 8, 2026):** the
+`2026.12.08-michaels-batches.1` candidate passes local Docker checks, but its
+WebSocket upgrade is not passed through the tested AppSail public gateway. The
+same image returns WebSocket HTTP 403 for `/health` locally and ordinary HTTP 200
+through AppSail. Temporary Michaels batches cannot open through that transport.
+Do not promote this candidate; a compatible transport is still required. The
+previous Development image is `2026.12.04-text-encoding.1` (`53aa246`).
+
+The candidate Docker image enables the authenticated temporary endpoint with
 `MICHAELS_TEMPORARY_BATCHES=1`. Authentication and existing roles still apply.
 The flow uses an AppSail-instance-local live connection and temporary files;
 instance replacement loses the visit. Do not describe this as durable cloud
@@ -431,7 +439,7 @@ Build from the repository root so `.dockerignore` is applied:
 
 ```powershell
 Set-Location "C:\Users\JDI Employee\Downloads\merged_labelkit"
-$release = "2026.12.08-michaels-batches.1"
+$release = "YYYY.MM.DD-description.N" # Choose a verified release, not the blocked candidate above.
 $gitSha = git rev-parse --short HEAD
 docker build --pull --platform linux/amd64 `
   --build-arg APP_VERSION=$release `
