@@ -99,6 +99,8 @@ def update_result_job(result_id: str, **changes: Any) -> None:
         job = RESULT_JOBS.get(result_id)
         if job is not None:
             job.update(changes)
+            if job.get("durable_save"):
+                job["durable_save"](job)
     _prune_old_results()
 
 
@@ -108,9 +110,10 @@ def run_michaels_generation_job(
     pdf_paths: List[str],
     group_by_pdf: bool = True,
     pdf_display_names: Optional[List[str]] = None,
+    execution_state: Optional[Any] = None,
 ) -> None:
     job = RESULT_JOBS[result_id]
-    temp_dir = Path(job["temp_dir"])
+    temp_dir = Path(job.get("work_dir") or job["temp_dir"])
     output_path = temp_dir / KIT_CONFIG["michaels"]["output_filename"]
 
     try:
@@ -130,7 +133,16 @@ def run_michaels_generation_job(
             shipping_pdf_path=str(shipping_pdf_path),
             group_by_shipping_pdf=group_by_pdf,
             progress_callback=_progress,
+            **({"execution_state": execution_state} if execution_state else {}),
         )
+
+        pending = int(report.get("summary", {}).get("pending_pages") or 0)
+        if pending and not report.get("summary", {}).get("matched_pages"):
+            report["summary"]["output_pages"] = 0
+            RESULT_REPORTS[result_id] = report
+            update_result_job(result_id, status="needs_matching", report=report, output_path=None,
+                              detail=f"No matches yet. {pending} shipping page(s) saved as pending. Add the missing XML and resume; no packing lists were counted.")
+            return
 
         if not output_path.exists():
             raise RuntimeError("Output PDF was not generated.")
@@ -146,6 +158,7 @@ def run_michaels_generation_job(
         separate_output_names = [download_filename]
         preview_path = output_path
         page_limited_split = False
+        update_result_job(result_id, detail=f"Preparing downloads and preview for {output_page_count} output pages...")
         if len(pdf_paths) > 1:
             (
                 download_path,
@@ -178,16 +191,21 @@ def run_michaels_generation_job(
         report.setdefault("summary", {})["separate_output_files"] = len(separate_output_names)
         report.setdefault("summary", {})["output_files"] = len(separate_output_names)
         report["output_files"] = separate_output_names
+        if execution_state:
+            execution_state.complete(download_path)
+            report["summary"]["reused_packing_lists"] = execution_state.reused
+            report["summary"]["session_id"] = execution_state.session["id"]
 
         RESULT_REPORTS[result_id] = report
         update_result_job(
             result_id,
-            status="complete",
+            status="partial" if pending else "complete",
             detail=(
                 f"Michaels generated {output_page_count} output pages in {len(separate_output_names)} files."
                 if page_limited_split
                 else "Michaels labels generated successfully."
-            ),
+            ) + (f" {pending} shipping page(s) remain pending. Download matched output, add missing XML and resume." if pending else "")
+            + (f" {execution_state.reused} saved packing list(s) reused with their original numbers." if execution_state and execution_state.reused else ""),
             report=report,
             output_path=str(download_path),
             output_filename=download_filename,

@@ -54,6 +54,7 @@ def _parse_lin_pairs(lin_seg: Optional[ET.Element]) -> Dict[str, str]:
 def _parse_shipment_group(
     bsn_seg: ET.Element,
     hl_loops: List[ET.Element],
+    retain_duplicates: bool = False,
 ) -> Tuple[List[Order], List[Pack]]:
     event_code        = _get_elem(bsn_seg, "01")
     shipment_tracking = _get_elem(bsn_seg, "02")
@@ -187,6 +188,8 @@ def _parse_shipment_group(
             if current_pack is not None:
                 current_pack.items.append(item)
 
+    if retain_duplicates:
+        return orders, packs_flat
     seen_sscc: set = set()
     deduped: List[Pack] = []
     for p in packs_flat:
@@ -197,7 +200,7 @@ def _parse_shipment_group(
     return orders, deduped
 
 
-def parse_asn(xml_path: str) -> Tuple[List[Order], List[Pack]]:
+def parse_asn(xml_path: str, retain_duplicates: bool = False) -> Tuple[List[Order], List[Pack]]:
     root = ET.parse(xml_path).getroot()
 
     parent_map: Dict[ET.Element, List[Tuple[int, ET.Element]]] = {}
@@ -231,10 +234,12 @@ def parse_asn(xml_path: str) -> Tuple[List[Order], List[Pack]]:
             groups.append((current_bsn, current_hls))
 
         for bsn_seg, hl_loops in groups:
-            orders, packs = _parse_shipment_group(bsn_seg, hl_loops)
+            orders, packs = _parse_shipment_group(bsn_seg, hl_loops, retain_duplicates=retain_duplicates)
             all_orders.extend(orders)
             all_packs.extend(packs)
 
+    if retain_duplicates:
+        return all_orders, all_packs
     # Deduplicate by SSCC
     seen: set = set()
     deduped: List[Pack] = []

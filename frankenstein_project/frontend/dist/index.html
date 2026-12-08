@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="/assets/css/base.css">
   <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/generation-progress.css">
   <link rel="stylesheet" href="/assets/css/app.css">
   <link rel="stylesheet" href="/assets/css/operations.css">
   <link rel="stylesheet" href="/assets/css/document-editor.css">
@@ -132,15 +133,15 @@
           <p id="workflow-description">Upload your ASN XML from Infocon and one or more ShipStation shipping-label PDFs. Multiple PDF uploads produce separate output PDFs and a combined preview with named break pages.</p>
         </div>
       </div>
-      <div class="upload-note" id="workflow-note"><strong>Note:</strong> Keep US and CAN orders separate. Print shipping labels separately, and use separate XML files for each group.</div>
+      <div class="upload-note hidden" id="workflow-note"></div>
     </div>
 
     <div class="upload-grid">
-      <!-- ASN XML upload. Required for both Michaels and KeHE. -->
+      <!-- ASN XML upload; Michaels can retain its counterpart from earlier uploads. -->
       <div class="step-block module-surface-card">
         <div class="step-header">
           <div class="step-title" id="xml-step-title">ASN File — XML</div>
-          <span class="optional-badge">Required</span>
+          <span class="optional-badge" id="xml-upload-badge">Required</span>
         </div>
         <div class="drop-zone" id="xml-zone">
           <input type="file" id="xml-input" accept=".xml,text/xml,application/xml" multiple />
@@ -163,7 +164,7 @@
       <div class="step-block module-surface-card" id="pdf-step-block">
         <div class="step-header">
           <div class="step-title">Shipping Label — PDF</div>
-          <span class="optional-badge">Required</span>
+          <span class="optional-badge" id="pdf-upload-badge">Add as available</span>
         </div>
         <div class="drop-zone" id="pdf-zone">
           <input type="file" id="pdf-input" accept=".pdf,application/pdf" multiple />
@@ -178,9 +179,10 @@
             </svg>
           </div>
           <div class="drop-label">Click or drag PDF files here</div>
-          <div class="drop-hint">Upload one or more <strong>bulk shipping label PDFs</strong> from <strong>ShipStation</strong>. Each upload produces its own output PDF, while the combined preview adds a named break page between files.</div>
+          <div class="drop-hint">Upload bulk shipping labels from <strong>ShipStation</strong>. Keep <strong>US and CAN orders in separate PDFs</strong>, named clearly, <strong>Week_XX_US.pdf</strong> and <strong>Week_XX_CAN.pdf</strong> (replace XX with the week number). Each file keeps its own output PDF; multiple outputs are bundled in a ZIP. Named break pages appear only in the combined preview.</div>
         </div>
         <div class="file-list" id="pdf-file-list"></div>
+        <p class="michaels-source-warning">While you stay in Michaels, known files and completed orders are reused. Leaving or reloading discards this temporary batch.</p>
       </div>
 
     </div>
@@ -191,27 +193,44 @@
         <div class="kehe-generate-subtitle" id="generate-subtitle">Create labels and documents from the uploaded files.</div>
       </div>
 
-      <fieldset class="michaels-output-order" id="michaels-output-order">
-        <legend>Final PDF order</legend>
-        <p>Should each completed document be grouped in the same order as its uploaded ShipStation PDF? Multiple outputs are downloaded together as a ZIP.</p>
-        <div class="michaels-output-order-options">
-          <label class="michaels-output-order-option">
-            <input type="radio" name="michaels-output-order" value="pdf" checked>
-            <span>
-              <strong>Yes — follow uploaded PDF order</strong>
-              <small>Recommended. Generate only the uploaded shipping labels, each with its matched GS1 label and packing list. Extra XML packs are allowed.</small>
-            </span>
-          </label>
-          <label class="michaels-output-order-option">
-            <input type="radio" name="michaels-output-order" value="xml">
-            <span>
-              <strong>No — use ASN XML order</strong>
-              <small>Arrange document groups in the XML pack sequence. Every XML pack must have a matching shipping label.</small>
-            </span>
-          </label>
-        </div>
-      </fieldset>
-
+      <section id="michaels-weekly" class="michaels-weekly" hidden aria-label="Michaels batch progress">
+        <div class="michaels-batch-heading"><label for="michaels-weekly-total">Total orders</label><button id="michaels-new-batch" class="btn-secondary" type="button" hidden>Start new batch</button></div>
+        <input id="michaels-weekly-total" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter total orders">
+        <strong id="michaels-weekly-summary" hidden>0 orders completed</strong>
+        <progress id="michaels-weekly-progress" hidden max="1" value="0" aria-label="Batch completed orders"></progress>
+        <span id="michaels-weekly-remaining" hidden>Enter the total orders expected this batch.</span>
+        <p id="michaels-visit-help">Files are reused during this visit. Leaving or reloading clears progress. Download your output before leaving.</p>
+        <button id="michaels-weekly-download" class="btn-secondary" type="button" hidden>Open current batch output</button>
+<section hidden id="generation-progress-dialog" class="generation-progress-dialog" aria-labelledby="generation-progress-title" aria-describedby="generation-progress-note">
+  <div class="generation-progress-kicker">Michaels document processing</div>
+  <h2 id="generation-progress-title" tabindex="-1">Preparing your Michaels documents</h2>
+  <p id="generation-progress-note">Keep this tab open until your files are ready.</p>
+  <div class="generation-progress-details">
+    <strong id="generation-workload"></strong>
+    <span id="generation-upload-size"></span>
+  </div>
+  <div class="generation-transfer-heading"><span id="generation-step-label">Step 1 of 6</span><span class="generation-live-label">Michaels workflow</span></div>
+  <div class="generation-phase-heading"><strong id="generation-phase-title">Upload files</strong><span id="generation-phase-count">In progress</span></div>
+  <progress id="generation-progress-bar" aria-label="Processing documents"></progress>
+  <p id="generation-progress-stage" class="generation-progress-stage" role="status" aria-live="polite"></p>
+  <ol id="generation-progress-steps" class="generation-progress-steps" aria-label="Document processing steps">
+    <li><span>1</span><div>Upload files</div></li>
+    <li><span>2</span><div>Read source files</div></li>
+    <li><span>3</span><div>Scan shipping labels</div></li>
+    <li><span>4</span><div>Build matched documents</div></li>
+    <li><span>5</span><div>Save and package PDFs</div></li>
+    <li><span>6</span><div>Receive finished files</div></li>
+  </ol>
+  <div class="generation-progress-time"><span>Elapsed time</span><strong id="generation-elapsed">0m 0s</strong></div>
+  <p id="generation-job-id" class="generation-progress-job"></p>
+  <div id="generation-progress-actions" class="generation-progress-actions" hidden>
+    <button id="generation-progress-download" class="btn-generate" type="button" hidden>Download files</button>
+    <button id="generation-progress-preview" class="btn-secondary" type="button" hidden>Open preview</button>
+    <button id="generation-progress-close" class="btn-secondary" type="button" onclick="LabelKitGenerationProgress.close()">Done</button>
+  </div>
+</section>
+        <p id="michaels-weekly-status" role="status">Starting a fresh temporary batch...</p>
+      </section>
       <div class="kehe-generate-buttons">
         <div class="kehe-document-actions" id="kehe-document-actions">
           <button class="btn-document" id="btn-kehe-pack-labels" onclick="prepareKeheDocument('packLabels')" disabled>
@@ -291,6 +310,17 @@
         <div class="kehe-extracted-scroll" id="kehe-extracted-scroll">
           <div class="empty-row">Upload XML and generate/prepare a KeHE document to see extracted fields.</div>
         </div>
+      </div>
+      <div id="michaels-report-controls" class="michaels-report-controls" hidden>
+        <div class="michaels-report-filter-grid">
+          <label class="michaels-report-search">Search<input id="michaels-report-search" type="search" placeholder="Tracking, PO, store, SSCC or filename" oninput="updateMichaelsReportView()"></label>
+          <label>Status<select id="michaels-report-status" onchange="updateMichaelsReportView()"><option value="">All statuses</option></select></label>
+          <label>Source<select id="michaels-report-source" onchange="updateMichaelsReportView()"><option value="">All sources</option></select></label>
+          <label>Sort by<select id="michaels-report-sort" onchange="changeMichaelsReportSort(this.value)"><option value="">Original order</option></select></label>
+          <button id="michaels-report-direction" class="btn-secondary" type="button" onclick="toggleMichaelsReportDirection()" disabled>Ascending ↑</button>
+          <button id="michaels-report-reset" class="btn-secondary" type="button" onclick="resetMichaelsReportFilters()">Reset</button>
+        </div>
+        <div class="michaels-report-view-meta"><span id="michaels-report-count" role="status"></span><span>Click a column heading to sort. Export follows this view.</span></div>
       </div>
       <div class="match-table-wrap">
         <table class="match-table">
@@ -1362,6 +1392,9 @@
     </div>
   </div>
 
+
+<script src="/assets/js/generation-progress.js"></script>
+<script src="/assets/js/michaels-sessions.js"></script>
 <script src="/assets/vendor/pdfjs-3.11.174/pdf.min.js"></script>
   <script type="module" src="/assets/js/modules/api-client.js"></script>
   <script type="module" src="/assets/js/modules/document-pipeline.js"></script>

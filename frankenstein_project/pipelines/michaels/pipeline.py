@@ -103,6 +103,7 @@ def _render_shipping_label_first(
     ocr_dpi: int,
     group_by_shipping_pdf: bool = True,
     progress_callback: Optional[Any] = None,
+    execution_state: Optional[Any] = None,
 ) -> Dict[str, Any]:
     owned_documents: List[fitz.Document] = [fitz.open()]
     try:
@@ -120,6 +121,7 @@ def _render_shipping_label_first(
             progress_callback=progress_callback,
             out_doc=owned_documents[0],
             owned_documents=owned_documents,
+            execution_state=execution_state,
         )
     finally:
         for document in owned_documents:
@@ -141,6 +143,7 @@ def _render_shipping_label_first_with_output(
     progress_callback: Optional[Any],
     out_doc: fitz.Document,
     owned_documents: List[fitz.Document],
+    execution_state: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """
     Iterate shipping label pages one by one.
@@ -157,6 +160,8 @@ def _render_shipping_label_first_with_output(
 
     pdf2image_kwargs = _pdf2image_kwargs()
     total = n_pages
+    if progress_callback:
+        progress_callback(f"Preparing {n_pages} shipping-label pages against {len(all_packs)} XML packing lists...")
 
     # ── Phase 1: Parallel OCR ─────────────────────────────────────────────
     _status_log(f"  Running OCR on {total} page(s) in parallel…")
@@ -173,6 +178,7 @@ def _render_shipping_label_first_with_output(
                 hd_imgs = convert_from_path(
                     shipping_pdf_path, dpi=300,
                     first_page=page_idx + 1, last_page=page_idx + 1,
+                    grayscale=True,
                     **pdf2image_kwargs,
                 )
                 try:
@@ -189,7 +195,10 @@ def _render_shipping_label_first_with_output(
                 done = ocr_done[0]
             if progress_callback:
                 progress_callback(f"Scanning labels: {done} of {total} pages OCR'd…")
-            return page_idx, tracking, po, store
+            result = (page_idx, tracking, po, store)
+            if execution_state:
+                execution_state.save_ocr(result)
+            return result
         finally:
             close = getattr(img, "close", None)
             if callable(close):
@@ -199,15 +208,34 @@ def _render_shipping_label_first_with_output(
     ocr_results: List[Tuple[int, str, str, str]] = []
     for first_page in range(1, n_pages + 1, OCR_PAGE_BATCH_SIZE):
         last_page = min(first_page + OCR_PAGE_BATCH_SIZE - 1, n_pages)
+        if execution_state:
+            cached = [execution_state.cached_ocr(index) for index in range(first_page - 1, last_page)]
+            if all(result is not None for result in cached):
+                ocr_results.extend(cached)
+                ocr_done[0] += len(cached)
+                if progress_callback:
+                    progress_callback(f"Scanning labels: {ocr_done[0]} of {total} pages OCR'd (saved checkpoints)...")
+                continue
+        # Grayscale reduces OCR buffers only; printable shipping pages use their
+        # separate, unchanged 200-DPI renderer in ocr._shipping_page_to_bytes.
         images = convert_from_path(
             shipping_pdf_path,
             dpi=ocr_dpi,
             first_page=first_page,
             last_page=last_page,
+            grayscale=True,
             **pdf2image_kwargs,
         )
         try:
-            page_args = ((first_page - 1 + offset, image) for offset, image in enumerate(images))
+            page_args = []
+            for offset, image in enumerate(images):
+                page_idx = first_page - 1 + offset
+                saved = execution_state.cached_ocr(page_idx) if execution_state else None
+                if saved is not None:
+                    ocr_results.append(saved)
+                    ocr_done[0] += 1
+                else:
+                    page_args.append((page_idx, image))
             with ThreadPoolExecutor(max_workers=min(4, len(images))) as executor:
                 ocr_results.extend(executor.map(_ocr_one_page, page_args))
         finally:
@@ -215,6 +243,13 @@ def _render_shipping_label_first_with_output(
                 close = getattr(image, "close", None)
                 if callable(close):
                     close()
+
+    ocr_results.sort(key=lambda result: result[0])
+    if execution_state:
+        planned_matches = [(index, _match_pack(tracking=tracking, po=po, store=store,
+                           by_tracking=by_tracking, by_po=by_po, by_store=by_store, by_po_store=by_po_store)[0])
+                           for index, tracking, po, store in ocr_results]
+        execution_state.plan(planned_matches, fitz_doc, {execution_state.key(pack): index for index, pack in enumerate(all_packs)})
 
     # ── Phase 2: Sequential match + render ───────────────────────────────
     used_pack_ssccs: set[str] = set()
@@ -241,6 +276,9 @@ def _render_shipping_label_first_with_output(
             by_store=by_store,
             by_po_store=by_po_store,
         )
+        if execution_state and page_idx in execution_state.duplicate_pages:
+            report_rows.append(_row_for_report(page_idx+1,'reused',tracking,po,store,pack,match_method,'Already included in this week; no new output or order number.'))
+            continue
 
         # ── Log ───────────────────────────────────────────────────────────
         ocr_tag = tracking or (f"PO={po}" if po else "") or (f"store={store}" if store else "") or "⚠ nothing"
@@ -290,37 +328,43 @@ def _render_shipping_label_first_with_output(
             unmatched_details.append(page_data)
             _status_log(f"  Page {page_idx+1:>3}  OCR={ocr_tag:<22}  →  ⚠ no XML match")
 
+        # Missing matches are pending work, not printable placeholder orders.
+        # Continue to collect valid matches instead of rejecting their output.
+        if pack is None:
+            continue
+
         # ── 1. Shipping page — rasterised, guaranteed exactly one page ────
         bundle_start = out_doc.page_count
+        saved_bundle = execution_state.bundle(pack) if execution_state else None
+        if saved_bundle:
+            _insert_pdf_bytes(out_doc, saved_bundle)
+            bundle_ranges.append({"label_page": page_idx + 1, "rank": execution_state.number(pack),
+                                  "from_page": bundle_start, "to_page": out_doc.page_count - 1})
+            continue
         ship_bytes = _shipping_page_to_bytes(fitz_doc, page_idx)
         _insert_pdf_bytes(out_doc, ship_bytes, from_page=0, to_page=0)
 
         # ── 2. GS1 label — always exactly one page ────────────────────────
-        if pack:
-            pack_key = (pack.sscc.strip(), pack.po.strip(), pack.store.strip())
-            render_order_index = (
-                order_index
-                if group_by_shipping_pdf
-                else xml_order_by_pack.get(pack_key, order_index - 1) + 1
-            )
-            gs1_bytes = render_gs1_label_page(pack, order_index=render_order_index, total_orders=total)
-        else:
-            pd_obj    = PageOcrData(page_idx=page_idx, tracking=tracking, po=po, store=store)
-            gs1_bytes = render_no_xml_match_page(pd_obj)
+        pack_key = (pack.sscc.strip(), pack.po.strip(), pack.store.strip())
+        render_order_index = (
+            order_index if group_by_shipping_pdf
+            else xml_order_by_pack.get(pack_key, order_index - 1) + 1
+        )
+        if execution_state:
+            render_order_index = execution_state.number(pack)
+        numbering_total = execution_state.numbering_total if execution_state else total
+        gs1_bytes = render_gs1_label_page(pack, order_index=render_order_index, total_orders=numbering_total)
         _insert_pdf_bytes(out_doc, gs1_bytes, from_page=0, to_page=0)
 
         # ── 3. Packing list — one or more pages ───────────────────────────
-        if pack:
-            pl_bytes = render_packing_list_pages(pack, order_index=render_order_index, total_orders=total)
-            _insert_pdf_bytes(out_doc, pl_bytes)
-            bundle_ranges.append(
-                {
-                    "label_page": page_idx + 1,
-                    "rank": render_order_index,
-                    "from_page": bundle_start,
-                    "to_page": out_doc.page_count - 1,
-                }
-            )
+        pl_bytes = render_packing_list_pages(pack, order_index=render_order_index, total_orders=numbering_total)
+        _insert_pdf_bytes(out_doc, pl_bytes)
+        if execution_state:
+            with fitz.open() as bundle_doc:
+                bundle_doc.insert_pdf(out_doc, from_page=bundle_start, to_page=out_doc.page_count - 1)
+                execution_state.save_bundle(pack, bundle_doc.tobytes(garbage=4, deflate=True))
+        bundle_ranges.append({"label_page": page_idx + 1, "rank": render_order_index,
+                              "from_page": bundle_start, "to_page": out_doc.page_count - 1})
 
     unused_packs = []
     seen_unused_ssccs: set[str] = set()
@@ -348,10 +392,10 @@ def _render_shipping_label_first_with_output(
         used_pack_ssccs,
         n_pages,
         output_order=output_order,
-        require_all_xml_packs=not group_by_shipping_pdf,
+        require_all_xml_packs=False,
     )
 
-    if unmatched_pages or duplicate_messages or (unused_packs and not group_by_shipping_pdf):
+    if duplicate_messages:
         raise MatchFailureError(
             _build_match_failure_message(
                 unmatched_details,
@@ -361,6 +405,14 @@ def _render_shipping_label_first_with_output(
             ),
             report=report,
         )
+
+    report["summary"]["pending_pages"] = len(unmatched_pages)
+    report["summary"]["partial_output"] = bool(unmatched_pages)
+    if execution_state and execution_state.run.get('weekly'):
+        report['summary']['reused_source_pages'] = len(execution_state.duplicate_pages)
+        report['summary']['success'] = not unmatched_pages
+    if not bundle_ranges:
+        return report
 
     if not group_by_shipping_pdf:
         xml_order_doc = fitz.open()
@@ -386,8 +438,10 @@ def _render_shipping_label_first_with_output(
             row["output_start_page"] = bundle["final_from_page"] + 1
             row["output_end_page"] = bundle["final_to_page"] + 1
 
+    if progress_callback:
+        progress_callback(f"Saving {out_doc.page_count} output pages...")
     out_doc.save(out_pdf, garbage=4, deflate=True)
-    _status_log(f"\n✓  All {n_pages} shipping page(s) matched to XML packs.")
+    _status_log(f"\n✓  Saved {len(bundle_ranges)} matched order(s); {len(unmatched_pages)} shipping page(s) pending.")
     return report
 
 
@@ -421,13 +475,18 @@ def run_pipeline(
     ocr_dpi: int = 200,
     group_by_shipping_pdf: bool = True,
     progress_callback: Optional[Any] = None,
+    execution_state: Optional[Any] = None,
 ) -> Dict[str, Any]:
     all_packs: List[Pack] = []
-    for xp in xml_paths:
+    for index, xp in enumerate(xml_paths, start=1):
+        if progress_callback:
+            progress_callback(f"Reading XML file {index} of {len(xml_paths)}...")
         _status_log(f"Parsing XML: {xp}")
-        _orders, packs = parse_asn(xp)
+        _orders, packs = parse_asn(xp, **({"retain_duplicates": True} if execution_state else {}))
         all_packs.extend(packs)
 
+    if execution_state:
+        execution_state.validate_sources(all_packs)
     # Deduplicate by (sscc, po, store)
     seen_keys: set = set()
     deduped: List[Pack] = []
@@ -440,6 +499,8 @@ def run_pipeline(
         _status_log(f"  Removed {len(all_packs) - len(deduped)} duplicate pack(s).")
     all_packs = deduped
     _status_log(f"  Total packs in XML: {len(all_packs)}")
+    if progress_callback:
+        progress_callback(f"Loaded {len(all_packs)} XML packing lists. Preparing the shipping labels...")
 
     if shipping_pdf_path:
         by_tracking, by_po, by_store, by_po_store = build_pack_indexes(all_packs)
@@ -458,6 +519,7 @@ def run_pipeline(
                 ocr_dpi            = ocr_dpi,
                 group_by_shipping_pdf = group_by_shipping_pdf,
                 progress_callback  = progress_callback,
+                execution_state = execution_state,
             )
         finally:
             fitz_doc.close()

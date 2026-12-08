@@ -1,4 +1,5 @@
-FROM python:3.11.9-slim-bookworm AS wheels
+ARG PYTHON_IMAGE=python:3.11-slim-bookworm@sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1
+FROM ${PYTHON_IMAGE} AS wheels
 
 WORKDIR /build
 
@@ -7,7 +8,7 @@ RUN python -m pip install --no-cache-dir --upgrade "pip>=25.2,<26" && \
     python -m pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.lock
 
 
-FROM python:3.11.9-slim-bookworm
+FROM ${PYTHON_IMAGE}
 
 ARG APP_VERSION=dev
 ARG GIT_SHA=unknown
@@ -23,7 +24,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     APP_NAME="Label Kits" \
     APP_VERSION="${APP_VERSION}" \
     GIT_SHA="${GIT_SHA}" \
-    PORT=9000
+    PORT=9000 \
+    MICHAELS_TEMPORARY_BATCHES=1
 
 WORKDIR /app
 

@@ -30,3 +30,12 @@ frankenstein_project/data/seeds/
 frankenstein_project/data/kehe_audit_log.json
 frankenstein_project/data/kehe_mpl_drafts.json
 frankenstein_project/data/KeHE_Michaels_Storefront_Test_Data.csv
+
+# Current local preview launcher marker; never ship local connection details
+frankenstein_project/frontend/dist/assets/local-preview.json
+
+WORK_STATUS.md
+.pytest_cache/
+test-results/
+
+frankenstein_project/requirements-dev.txt

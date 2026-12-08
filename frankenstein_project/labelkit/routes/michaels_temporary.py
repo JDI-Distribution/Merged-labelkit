@@ -1,0 +1,216 @@
+"""Visit-scoped Michaels scratch files. No saved history or cloud writes.
+
+The live connection owns the visit; disconnect closes access immediately. HTTP
+uploads, workers and downloads hold references until safe deletion is possible.
+"""
+from contextlib import contextmanager
+from pathlib import Path
+import re
+import shutil
+import tempfile
+import threading
+import uuid
+import hashlib
+
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
+
+from labelkit.michaels_sessions import SessionLock, SessionStore
+from labelkit.jobs import RESULT_JOBS, RESULT_REPORTS, RESULT_JOBS_LOCK
+from labelkit.runtime import BASE_DIR, LOGGER, LABELKIT_CONFIG_PROFILE, _require_permission, _request_actor
+from labelkit.app_config import env_bool, is_catalyst_runtime
+from labelkit import michaels_weekly as batches
+from labelkit.michaels_processing import process_sources
+
+router = APIRouter(prefix='/michaels/temporary', tags=['Michaels temporary batches'])
+VISITS = {}
+RESULT_VISITS = {}
+MUTEX = threading.RLock()
+_process_root = None
+_process_lock = None
+
+
+def remove_scratch(path, parent):
+    # Only delete generated UUID children of this application's scratch directory.
+    path, parent = path.resolve(), parent.resolve()
+    if path.parent != parent or not re.fullmatch(r'[a-f0-9]{32}', path.name):
+        raise ValueError('Invalid Michaels scratch directory.')
+    shutil.rmtree(path)
+
+
+def process_root():
+    global _process_root, _process_lock
+    with MUTEX:
+        if _process_root is not None:
+            return _process_root
+        key = hashlib.sha256(str(BASE_DIR.resolve()).encode()).hexdigest()[:16]
+        parent = Path(tempfile.gettempdir()) / ('labelkit-michaels-visits-' + key)
+        parent.mkdir(exist_ok=True)
+        sweep_lock = SessionLock(parent / "processes.lock")
+        try:
+            # Recover only abandoned scratch folders; another server's OS lock protects
+            # its live data. No guessed retention period or idle-session timeout.
+            for child in parent.iterdir():
+                if not child.is_dir() or not re.fullmatch(r'[a-f0-9]{32}', child.name):
+                    continue
+                try:
+                    lock = SessionLock(child / 'process.lock')
+                except HTTPException:
+                    continue
+                lock.close()
+                remove_scratch(child, parent)
+            _process_root = parent / uuid.uuid4().hex
+            _process_root.mkdir()
+            _process_lock = SessionLock(_process_root / 'process.lock')
+        finally:
+            sweep_lock.close()
+        return _process_root
+
+
+class VisitStore(SessionStore):
+    def __init__(self, visit, root):
+        self.visit = visit
+        super().__init__(root)
+
+    def create_run(self, *args, **kwargs):
+        value = super().create_run(*args, **kwargs)
+        with MUTEX:
+            RESULT_VISITS[value['result_id']] = self.visit
+        return self.visit.attach(value)
+
+    def worker_started(self):
+        self.visit.retain(allow_closed=True)
+
+    def worker_finished(self):
+        self.visit.release()
+
+
+class Visit:
+    def __init__(self, owner):
+        self.id, self.owner = uuid.uuid4().hex, owner
+        self.closed, self.references = False, 0
+        self.root = process_root() / self.id
+        self.store = VisitStore(self, self.root)
+        with MUTEX:
+            VISITS[self.id] = self
+
+    def attach(self, value):
+        return dict(value, download_acquire=self.retain, download_release=self.release, visit_active=lambda: not self.closed)
+
+    def retain(self, allow_closed=False):
+        with MUTEX:
+            if self.closed and not allow_closed:
+                raise HTTPException(410, 'This temporary batch ended. Enter Michaels to start fresh.')
+            self.references += 1
+
+    def release(self):
+        with MUTEX:
+            self.references -= 1
+            self._cleanup()
+
+    @contextmanager
+    def hold(self):
+        self.retain()
+        try:
+            yield self
+        finally:
+            self.release()
+
+    def close(self):
+        with MUTEX:
+            self.closed = True
+            VISITS.pop(self.id, None)
+            self._cleanup()
+
+    def _cleanup(self):
+        if not self.closed or self.references:
+            return
+        ids = [key for key, value in RESULT_VISITS.items() if value is self]
+        with RESULT_JOBS_LOCK:
+            for key in ids:
+                RESULT_JOBS.pop(key, None)
+                RESULT_REPORTS.pop(key, None)
+                RESULT_VISITS.pop(key, None)
+        if self.root.exists():
+            try:
+                remove_scratch(self.root, self.root.parent)
+            except OSError:
+                LOGGER.exception('Could not remove temporary Michaels scratch folder; startup recovery will retry.')
+
+
+def temporary_result(result_id):
+    with MUTEX:
+        visit = RESULT_VISITS.get(result_id)
+        if visit is None or visit.closed:
+            return None
+        value = visit.store.load_run(result_id)
+        return visit.attach(value) if value else None
+
+
+def actor(connection, permission='view'):
+    _require_permission(connection, permission)
+    local = LABELKIT_CONFIG_PROFILE == 'local' and not is_catalyst_runtime()
+    if not env_bool('MICHAELS_TEMPORARY_BATCHES', local):
+        raise HTTPException(503, 'Temporary Michaels batches are disabled for this service.')
+    user = _request_actor(connection)
+    return str(user.get('user_id') or user.get('email') or user.get('name') or 'local')
+
+
+def visit_for(request, visit_id, permission='view'):
+    owner = actor(request, permission)
+    with MUTEX:
+        visit = VISITS.get(visit_id)
+        if visit is None or visit.owner != owner:
+            raise HTTPException(410, 'This temporary batch ended. Enter Michaels to start fresh.')
+        return visit
+
+
+def same_origin(origin, connection):
+    from urllib.parse import urlsplit
+    value = urlsplit(origin)
+    # AppSail terminates TLS before forwarding to the container. Compare the
+    # public host/port, rather than rejecting HTTPS over an internal HTTP hop.
+    return value.scheme in {'http','https'} and value.netloc.lower() == connection.headers.get('host','').lower()
+
+
+@router.websocket('/live')
+async def live(websocket: WebSocket):
+    visit = None
+    try:
+        owner = actor(websocket, 'generate')
+        # Browsers send Origin for WebSocket handshakes; permit only same-origin.
+        origin = websocket.headers.get('origin')
+        if origin and not same_origin(origin, websocket):
+            await websocket.close(code=1008)
+            return
+        await websocket.accept()
+        visit = Visit(owner)
+        await websocket.send_json({'visit_id': visit.id})
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        pass
+    except HTTPException:
+        await websocket.close(code=1008)
+    finally:
+        if visit is not None:
+            visit.close()
+
+
+@router.get('/{visit_id}')
+def overview(request: Request, visit_id: str):
+    with visit_for(request, visit_id).hold() as visit:
+        return batches.overview(visit.store, visit.owner, 'current')
+
+
+@router.post('/{visit_id}')
+async def process(request: Request, visit_id: str, total: int = Form(...),
+                  xml_files: list[UploadFile] | None = File(None),
+                  pdf_files: list[UploadFile] | None = File(None)):
+    with visit_for(request, visit_id, 'generate').hold() as visit:
+        return await process_sources(visit.store, visit.owner, 'current', total, xml_files, pdf_files)
+
+
+@router.post('/{visit_id}/close')
+def close(request: Request, visit_id: str):
+    visit_for(request, visit_id).close()
+    return {'closed': True}

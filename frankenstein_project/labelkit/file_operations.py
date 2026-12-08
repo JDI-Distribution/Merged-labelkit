@@ -60,6 +60,7 @@ def split_michaels_output_by_shipping_pdf(
     output_dir = temp_dir / "separate_michaels_outputs"
     output_dir.mkdir(parents=True, exist_ok=True)
     generated_groups: List[List[tuple[Path, str]]] = []
+    generated_names: List[str] = []
     used_names: Dict[str, int] = {}
     first_label_page = 1
     display_names = (
@@ -69,7 +70,7 @@ def split_michaels_output_by_shipping_pdf(
     )
 
     try:
-        for shipping_path in shipping_pdf_paths:
+        for source_index, shipping_path in enumerate(shipping_pdf_paths):
             shipping_doc = fitz.open(shipping_path)
             try:
                 shipping_page_count = shipping_doc.page_count
@@ -82,14 +83,20 @@ def split_michaels_output_by_shipping_pdf(
                 for row in rows
                 if first_label_page <= int(row.get("label_page") or 0) <= last_label_page
             ]
+            expected_count = len(source_rows)
+            source_rows = [row for row in source_rows if row.get("status") in (None, "matched")]
             source_rows.sort(key=lambda row: int(row.get("output_start_page") or 0))
-            if len(source_rows) != shipping_page_count or any(
+            if expected_count != shipping_page_count or any(
                 not row.get("output_start_page") or not row.get("output_end_page")
                 for row in source_rows
             ):
                 raise RuntimeError(
                     f"Could not preserve output boundaries for {shipping_path.name}."
                 )
+
+            if not source_rows:
+                first_label_page = last_label_page + 1
+                continue
 
             base_stem = sanitize_filename(shipping_path.stem).strip(" ._") or "shipping_labels"
             occurrence = used_names.get(base_stem.lower(), 0) + 1
@@ -136,6 +143,7 @@ def split_michaels_output_by_shipping_pdf(
                 split_doc.close()
 
             generated_groups.append(split_parts)
+            generated_names.append(display_names[source_index])
             first_label_page = last_label_page + 1
     finally:
         source_output.close()
@@ -160,8 +168,8 @@ def split_michaels_output_by_shipping_pdf(
             if index < len(generated_groups) - 1:
                 append_michaels_pdf_boundary_page(
                     preview_doc,
-                    ending_pdf_name=display_names[index],
-                    starting_pdf_name=display_names[index + 1],
+                    ending_pdf_name=generated_names[index],
+                    starting_pdf_name=generated_names[index + 1],
                     ending_pdf_number=index + 1,
                     starting_pdf_number=index + 2,
                     total_pdfs=len(generated_groups),

@@ -23,6 +23,22 @@ def _one_page_pdf(text: str) -> bytes:
 
 
 class MichaelsOutputOrderTests(unittest.TestCase):
+    def test_ocr_uses_grayscale_without_lowering_the_high_resolution_retry(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'shipping.pdf'
+            source.write_bytes(_one_page_pdf('Shipping label'))
+            pack = pipeline.Pack(sscc='000000000000000001', tracking='1ZAAAAAAAAAAAAAAAA', po='40000001', store='100')
+            indexes = pipeline.build_pack_indexes([pack])
+            with fitz.open(source) as document, \
+                 mock.patch.object(pipeline, 'convert_from_path', side_effect=lambda *args, **kwargs: [mock.Mock()]) as raster, \
+                 mock.patch.object(pipeline, '_ocr_image', side_effect=['', pack.tracking]), \
+                 mock.patch.object(pipeline, '_shipping_page_to_bytes', return_value=_one_page_pdf('Shipping output')):
+                report = pipeline._render_shipping_label_first(document, str(source), [pack], *indexes, str(root / 'output.pdf'), 200)
+            self.assertEqual(1, report['summary']['matched_pages'])
+            self.assertEqual([200, 300], [call.kwargs['dpi'] for call in raster.call_args_list])
+            self.assertTrue(all(call.kwargs['grayscale'] for call in raster.call_args_list))
+
     def test_shipping_pdf_over_500_pages_is_not_rejected_before_batched_rasterization(self):
         class OversizedDocument:
             page_count = 501
@@ -45,8 +61,7 @@ class MichaelsOutputOrderTests(unittest.TestCase):
                 "_shipping_page_to_bytes",
                 side_effect=RuntimeError("reached output assembly"),
             ):
-                with self.assertRaisesRegex(RuntimeError, "reached output assembly"):
-                    pipeline._render_shipping_label_first(
+                report = pipeline._render_shipping_label_first(
                         fitz_doc=OversizedDocument(),
                         shipping_pdf_path="large.pdf",
                         all_packs=[],
@@ -57,6 +72,7 @@ class MichaelsOutputOrderTests(unittest.TestCase):
                         out_pdf="out.pdf",
                         ocr_dpi=200,
                     )
+                self.assertEqual(501, report['summary']['pending_pages'])
 
         self.assertEqual(32, convert.call_count)
 
@@ -302,6 +318,8 @@ class MichaelsOutputOrderTests(unittest.TestCase):
             finally:
                 source_doc.close()
 
+        if not output_path.exists():
+            return report, []
         output_doc = fitz.open(output_path)
         try:
             page_text = [page.get_text() for page in output_doc]
@@ -345,17 +363,25 @@ class MichaelsOutputOrderTests(unittest.TestCase):
         self.assertIn("GS1-200-ORDER-2-OF-100", page_text[4])
         self.assertEqual(298, report["rows"][-1]["output_start_page"])
 
-    def test_xml_order_still_requires_every_xml_pack(self):
+    def test_xml_order_preserves_matched_output_when_more_xml_is_available(self):
         with TemporaryDirectory() as temp_dir:
-            with self.assertRaises(pipeline.MatchFailureError) as caught:
-                self._render_with_order(Path(temp_dir), group_by_pdf=False, xml_pack_count=3)
-            self.assertFalse(caught.exception.report["summary"]["success"])
-            self.assertEqual(1, caught.exception.report["summary"]["unused_xml_packs"])
-            self.assertFalse((Path(temp_dir) / "xml-order.pdf").exists())
+            report, pages = self._render_with_order(Path(temp_dir), group_by_pdf=False, xml_pack_count=3)
+            self.assertEqual(1, report["summary"]["unused_xml_packs"])
+            self.assertEqual(6, len(pages))
 
-    def test_pdf_order_still_rejects_unmatched_or_duplicate_labels(self):
-        for tracking, expected_status in [("1Z9999999999999999", "unmatched"),
-                                          ("1ZAAAAAAAAAAAAAAAA", "duplicate")]:
+    def test_one_match_is_saved_even_when_another_label_does_not_match(self):
+        for xml_order in (False, True):
+            with self.subTest(xml_order=xml_order), TemporaryDirectory() as temp_dir:
+                report, pages = self._render_with_order(Path(temp_dir), group_by_pdf=not xml_order,
+                    label_tracking=["1ZAAAAAAAAAAAAAAAA", "1Z9999999999999999"])
+                self.assertEqual(1, report["summary"]["pending_pages"])
+                self.assertEqual(1, report["summary"]["matched_pages"])
+                self.assertEqual(3, len(pages))
+                self.assertEqual('unmatched', report['rows'][1]['status'])
+                self.assertNotIn('output_start_page', report['rows'][1])
+
+    def test_pdf_order_still_rejects_duplicate_labels(self):
+        for tracking, expected_status in [("1ZAAAAAAAAAAAAAAAA", "duplicate")]:
             with self.subTest(status=expected_status), TemporaryDirectory() as temp_dir:
                 with self.assertRaises(pipeline.MatchFailureError) as caught:
                     self._render_with_order(
@@ -365,6 +391,31 @@ class MichaelsOutputOrderTests(unittest.TestCase):
                 self.assertFalse(caught.exception.report["summary"]["success"])
                 self.assertEqual(expected_status, caught.exception.report["rows"][1]["status"])
                 self.assertFalse((Path(temp_dir) / "pdf-order.pdf").exists())
+
+    def test_partial_multiple_uploads_skip_empty_sources_and_preserve_valid_pdf_boundaries(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / 'matched.pdf'
+            with fitz.open() as doc:
+                for _ in range(6): doc.new_page()
+                doc.save(output)
+            sources = []
+            for number in (1, 2, 3):
+                path = root / f'ship-{number}.pdf'
+                path.write_bytes(_one_page_pdf(f'Shipping {number}'))
+                sources.append(path)
+            report = {'rows': [{'label_page': 1, 'status': 'unmatched'},
+                               {'label_page': 2, 'status': 'matched', 'output_start_page': 1, 'output_end_page': 3},
+                               {'label_page': 3, 'status': 'matched', 'output_start_page': 4, 'output_end_page': 6}]}
+            archive, names, preview = split_michaels_output_by_shipping_pdf(output, sources, report, root)
+            self.assertEqual(['ship-2_michaels_output.pdf', 'ship-3_michaels_output.pdf'], names)
+            with zipfile.ZipFile(archive) as saved:
+                self.assertEqual(names, saved.namelist())
+            with fitz.open(preview) as doc:
+                self.assertEqual(7, doc.page_count)
+                self.assertIn('ship-2.pdf', doc[3].get_text())
+                self.assertIn('ship-3.pdf', doc[3].get_text())
+                self.assertNotIn('ship-1.pdf', doc[3].get_text())
 
     def test_multiple_uploads_become_separate_pdfs_in_zip(self):
         with TemporaryDirectory() as temp_dir:

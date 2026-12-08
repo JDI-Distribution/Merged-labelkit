@@ -380,7 +380,7 @@ def render_packing_list_pages(pack: Pack, order_index: int, total_orders: int) -
             draw_fitted_line(c, f"PO#: {pack.po}", margin, y, usable_w * 0.52, "Helvetica-Bold", 7, min_font_size=3.5)
             draw_fitted_line(
                 c,
-                f"Order {order_index} of {total_orders}",
+                f"{order_index} of {total_orders}" if total_orders else str(order_index),
                 margin + usable_w * 0.62,
                 y,
                 usable_w * 0.16,

@@ -50,6 +50,16 @@ from pipelines.kehe_pipeline import (
 router = APIRouter()
 
 
+def _get_job(result_id):
+    job = RESULT_JOBS.get(result_id)
+    if job is None:
+        from labelkit.routes.michaels_temporary import temporary_result
+        job = temporary_result(result_id)
+    if job and job.get('visit_active') and not job['visit_active']():
+        return None
+    return job
+
+
 def _require_result_owner(request, job):
     if job and job.get('owner'):
         actor = _request_actor(request)
@@ -59,6 +69,14 @@ def _require_result_owner(request, job):
 
 
 def _result_pdf_response(result_id, path, **kwargs):
+    saved = _get_job(result_id)
+    if saved and saved.get('download_acquire'):
+        saved['download_acquire']()
+        return FileResponse(path=path, background=BackgroundTask(saved['download_release']), **kwargs)
+    if saved and saved.get("durable"):
+        if not Path(path).is_file():
+            raise HTTPException(404, "Saved output is missing. Review the saved files before starting another run.")
+        return FileResponse(path=path, **kwargs)
     with RESULT_JOBS_LOCK:
         if result_id not in RESULT_JOBS or not Path(path).is_file():
             raise HTTPException(status_code=404, detail="This temporary result expired. Generate it again.")
@@ -70,7 +88,7 @@ def _result_pdf_response(result_id, path, **kwargs):
 @router.get("/results/{result_id}/status")
 def get_result_status(request: Request, result_id: str) -> JSONResponse:
     _require_permission(request, "view")
-    job = RESULT_JOBS.get(result_id)
+    job = _get_job(result_id)
     _require_result_owner(request, job)
     if job is None:
         raise HTTPException(status_code=404, detail="Generation result not found.")
@@ -94,10 +112,13 @@ def get_result_status(request: Request, result_id: str) -> JSONResponse:
 @router.get("/results/{result_id}/report")
 def get_result_report(request: Request, result_id: str) -> JSONResponse:
     _require_permission(request, "view")
-    _require_result_owner(request, RESULT_JOBS.get(result_id))
+    job = _get_job(result_id)
+    _require_result_owner(request, job)
+    if job is None:
+        raise HTTPException(404, 'Match report not found.')
     report = RESULT_REPORTS.get(result_id)
     if report is None:
-        job = RESULT_JOBS.get(result_id)
+        job = _get_job(result_id)
         if job is not None:
             report = job.get("report")
     if report is None:
@@ -108,11 +129,11 @@ def get_result_report(request: Request, result_id: str) -> JSONResponse:
 @router.get("/results/{result_id}/file")
 def get_result_file(request: Request, result_id: str) -> FileResponse:
     _require_permission(request, "view")
-    job = RESULT_JOBS.get(result_id)
+    job = _get_job(result_id)
     _require_result_owner(request, job)
     if job is None:
         raise HTTPException(status_code=404, detail="Generated file not found.")
-    if job.get("status") != "complete" or not job.get("output_path"):
+    if job.get("status") not in {"complete", "partial", "discarded"} or not job.get("output_path"):
         raise HTTPException(status_code=409, detail="PDF is not ready yet.")
 
     kit = str(job.get("kit") or "michaels")
@@ -131,12 +152,12 @@ def get_result_file(request: Request, result_id: str) -> FileResponse:
 @router.get("/results/{result_id}/preview")
 def get_result_preview(request: Request, result_id: str) -> FileResponse:
     _require_permission(request, "view")
-    job = RESULT_JOBS.get(result_id)
+    job = _get_job(result_id)
     _require_result_owner(request, job)
     if job is None:
         raise HTTPException(status_code=404, detail="Generated preview not found.")
     preview_path = job.get("preview_path") or job.get("output_path")
-    if job.get("status") != "complete" or not preview_path:
+    if job.get("status") not in {"complete", "partial", "discarded"} or not preview_path:
         raise HTTPException(status_code=409, detail="PDF preview is not ready yet.")
     return _result_pdf_response(
         result_id, preview_path,

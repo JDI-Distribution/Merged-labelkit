@@ -2,7 +2,7 @@ const { defineConfig } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: './tests',
-  testMatch: ['**/operations.spec.cjs', '**/michaels-product-master.spec.cjs'],
+  testMatch: ['**/operations.spec.cjs', '**/michaels-product-master.spec.cjs', '**/michaels-progress.spec.cjs', '**/michaels-temporary.spec.cjs', '**/michaels-report.spec.cjs'],
   fullyParallel: false,
   workers: 1,
   timeout: 45000,

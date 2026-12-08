@@ -2,6 +2,11 @@
 
 LabelKit is JDI Distribution's internal document-production application for sales orders, packing lists, Ti-Hi plans, pallet labels, customer case-pack labels, Michaels DTS output, and KeHE ASN output.
 
+Michaels uses a temporary batch for each visit. It reuses accepted files and OCR,
+continues unique packing-list numbers, and shows partial output plus missing-file
+warnings in one searchable, sortable table. Leaving or reloading clears the batch.
+No Michaels order history is stored in Catalyst Data Store, File Store or Stratus.
+
 The primary workflow is **Order Documents**. It loads one or multiple sales orders and reuses each order's reviewed data for labels, the Master Packing List, Ti-Hi, and pallet labels. Manual packing-list and manual-label workflows are available from the same page.
 
 ## Application map
@@ -44,6 +49,55 @@ The final PDF uses those same text overrides. **Reset preview text** restores th
 source values for the active label. Carton numbers remain connected to the actual
 print range and advance for each carton. Product settings remain the separate
 place for authorized shared-catalog changes.
+
+## Michaels batches
+
+Enter **Total orders** and upload ASN XML and ShipStation shipping-label PDFs.
+Keep US and CAN shipments in separate PDFs named **Week_XX_US.pdf** and
+**Week_XX_CAN.pdf**, replacing XX with the week number. XML and PDF inputs are
+side by side on desktop and stacked on mobile.
+
+Packing lists show **1 of750**, **2 of750**, etc., using the entered total without
+an Order prefix. **Continue batch** includes the whole batch with original
+numbering: existing orders keep their number and new matches take the next one.
+Exact duplicate files/orders are reused, not counted again. Changing the total
+refreshes cached packing-list pages without rerunning completed OCR or altering
+the shipping/GS1 pages. An entered total is a progress goal, not a processing cap.
+
+One uploaded PDF returns a PDF. Multiple uploaded PDFs return separate printable
+PDFs in a ZIP. Upload order and each shipping/GS1/packing bundle are preserved.
+The combined preview includes named break pages between source outputs; separate
+printable PDFs do not contain those break pages. Existing large-file splitting
+remains in place.
+
+Valid matches are downloadable even while other shipping pages remain pending.
+Add missing XML/PDF files and continue. **XML needed** is
+`max(0, batch total - unique XML orders received)`:750 expected and738 received
+shows12. Duplicate XML records do not inflate the count. Unresolved uploaded
+shipping labels retain their identifiers as **XML match needed** warnings in the
+same table; they are not added again to the count shortfall.
+
+The table supports search, status/source filters, sorting, and S.No. for visible
+rows. Printed numbers are separate from S.No. Batch totals describe all orders;
+Excel export follows the filtered/sorted view. Filters survive live updates but
+clear with the temporary visit. Progress, page counts, elapsed time, download and
+preview actions appear inline, without a progress popup.
+
+Download output before leaving Michaels, closing/reloading the page, or starting
+a new batch. Separate browser tabs have separate batches. Scratch XML/PDFs,
+checkpoints and output live only in the server's temporary visit directory.
+Disconnect revokes access; deletion waits for active uploads, workers and
+downloads to release the files. Unexpected network loss is detected by the live
+connection. A server kill can leave scratch files until the next process reclaims
+abandoned directories; it does not provide restart recovery to the browser.
+
+The Docker image enables the authenticated temporary endpoint with
+`MICHAELS_TEMPORARY_BATCHES=1`. Authentication and existing roles still apply.
+The flow uses an AppSail-instance-local live connection and temporary files;
+instance replacement loses the visit. Do not describe this as durable cloud
+resume or shared multi-instance storage. Verify the live connection and an
+authenticated partial/continuation workflow on the actual Development deployment
+before production promotion. No new permanent tables or buckets are required.
 
 ## How order documents work
 
@@ -348,7 +402,7 @@ node --test tests/test_b2b_order_jobs.cjs tests/test_operations_readiness.cjs te
 
 ### Browser workflow tests
 
-Run LabelKit on port 9000, then:
+Run LabelKit on port9000 (or set OPERATIONS_BASE_URL to its local URL), then:
 
 ```powershell
 npm ci
@@ -377,9 +431,9 @@ Build from the repository root so `.dockerignore` is applied:
 
 ```powershell
 Set-Location "C:\Users\JDI Employee\Downloads\merged_labelkit"
-$release = "2026.10.22-address-lines.2"
+$release = "2026.12.08-michaels-batches.1"
 $gitSha = git rev-parse --short HEAD
-docker build --pull `
+docker build --pull --platform linux/amd64 `
   --build-arg APP_VERSION=$release `
   --build-arg GIT_SHA=$gitSha `
   -t "merged-labelkit:$release" `
@@ -517,6 +571,9 @@ Backend responsibilities:
 - `labelkit/routes/`: feature routers (`system`, `reference`, `b2b`, `orders`, `drafts`, `generation`).
 - `labelkit/runtime.py`: configuration, authentication glue, and Catalyst datastore access.
 - `labelkit/jobs.py`: in-memory result jobs and background generation workers.
+- `labelkit/routes/michaels_temporary.py`: authenticated visit lifecycle, temporary storage cleanup and batch HTTP endpoints.
+- `labelkit/michaels_processing.py`: deduplicated cumulative uploads and worker admission.
+- `labelkit/michaels_sessions.py`, `michaels_weekly.py`: temporary checkpoint ledger, stable numbering and inventory/report calculations; internal names retain compatibility.
 - `labelkit/product_store.py`, `directory_store.py`, `draft_store.py`, `audit_log.py`: persistence.
 - `labelkit/reference_import.py`, `spreadsheets.py`: Excel/CSV import parsing and previews.
 - `labelkit/b2b_orders.py`: B2B templates, customer resolution, and batch rendering helpers.
@@ -547,6 +604,7 @@ Frontend responsibilities:
 - `__pycache__/` and Python bytecode
 - Playwright results and reports
 - local audit and MPL draft JSON files
+- `.local/`, local-preview.json, and local working/evidence records
 - the local Analytics order fixture
 - Catalyst local working directories
 - temporary PDFs, uploads, and test artifacts

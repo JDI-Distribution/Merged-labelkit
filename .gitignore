@@ -52,3 +52,11 @@ frankenstein_project/.local/
 
 # Local order fixture contains customer contact/address data
 frankenstein_project/data/KeHE_Michaels_Storefront_Test_Data.csv
+
+# Current local preview launcher marker; never ship local connection details
+frankenstein_project/frontend/dist/assets/local-preview.json
+
+# Local agent evidence and test output
+WORK_STATUS.md
+.pytest_cache/
+test-results/

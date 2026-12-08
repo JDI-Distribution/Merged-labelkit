@@ -11,7 +11,7 @@
       description: 'Upload your ASN XML from Infocon and one or more ShipStation shipping-label PDFs. One PDF upload returns one print-ready PDF; multiple PDF uploads return a ZIP with one separate output PDF per upload. The combined preview includes a named break page between uploaded PDFs.',
       generateTitle: 'Generate Michaels Documents',
       generateSubtitle: 'Create separate matched output files plus a combined preview with named PDF break pages.',
-      noteHtml: '<strong>Note:</strong> Keep US and CAN orders separate. Print shipping labels separately, and use separate XML files for each group.',
+      noteHtml: '',
       xmlTitle: 'ASN File — XML',
       xmlHintHtml: 'Upload your <strong>EDI 856 ASN XML</strong> file exported from <strong>Infocon</strong>',
       requiresPdf: true,
@@ -391,6 +391,28 @@
   let selectedKit = null;
   let xmlFiles = [];
   let pdfFiles = [];
+  window.clearMichaelsBatchUploads = () => {
+    xmlFiles = []; pdfFiles = [];
+    currentResultId = null;
+    currentReport = null;
+    renderEmptyReport();
+    if (downloadBlobUrl && downloadBlobUrl !== blobUrl) window.LabelKitPreview.release(downloadBlobUrl);
+    downloadBlobUrl = null;
+    if (blobUrl) window.LabelKitPreview.release(blobUrl);
+    blobUrl = null;
+    setStatus('', '');
+    setDownloadReady(false);
+    setExportReady(false);
+    setPreviewReady(false);
+    resetPreviewSurface();
+    closePreview();
+    document.getElementById('xml-input').value = '';
+    document.getElementById('pdf-input').value = '';
+    renderList(xmlFiles, 'xml-file-list', 'xml');
+    renderList(pdfFiles, 'pdf-file-list', 'pdf');
+    checkReady();
+  };
+
   let blobUrl = null;
   let downloadBlobUrl = null;
   let currentResultId = null;
@@ -792,7 +814,7 @@
       if (activeKeheDocumentType === 'masterPackingList') setTimeout(markDirty, 0);
     });
     window.addEventListener('beforeunload', event => {
-      if (!mplDraftSync?.hasUnsavedChanges()) return;
+      if (!window.LabelKitGenerationProgress?.isActive() && !mplDraftSync?.hasUnsavedChanges()) return;
       event.preventDefault();
       event.returnValue = '';
     });
@@ -904,7 +926,12 @@
 
   async function applyRouteFromNavigation(route = getRouteFromHash()) {
     const normalized = normalizeAppRoute(route);
+    if (window.LabelKitGenerationProgress?.isActive() && normalized !== window.LabelKitGenerationProgress.lockedRoute()) {
+      setHistoryRoute(window.LabelKitGenerationProgress.lockedRoute(), true);
+      return;
+    }
     const page = routePage(normalized);
+    if (getCurrentPage() === 'michaels' && page !== 'michaels') window.LabelKitMichaelsSessions.show(false);
     if (page !== getCurrentPage()) {
       await applyPageFromNavigation(page);
     }
@@ -2846,18 +2873,16 @@
     document.getElementById('kehe-generate-title').textContent = cfg.generateTitle || 'Generate';
     document.getElementById('generate-subtitle').textContent = cfg.generateSubtitle || '';
     document.getElementById('workflow-note').innerHTML = cfg.noteHtml;
+    document.getElementById('workflow-note').classList.toggle('hidden', !cfg.noteHtml);
     document.getElementById('xml-step-title').textContent = cfg.xmlTitle;
     document.getElementById('xml-drop-hint').innerHTML = cfg.xmlHintHtml;
+    document.getElementById('xml-upload-badge').textContent = selectedKit === 'michaels' ? 'Add as available' : 'Required';
     document.getElementById('btn-label').textContent = cfg.generateLabel;
     document.getElementById('btn-download').download = cfg.outputName;
     document.getElementById('btn-download-label').textContent = 'Download PDF';
     document.getElementById('pdf-step-block').classList.toggle('hidden', !cfg.requiresPdf);
-    const michaelsOutputOrder = document.getElementById('michaels-output-order');
-    michaelsOutputOrder.classList.toggle('visible', selectedKit === 'michaels');
-    if (selectedKit === 'michaels') {
-      const pdfOrderOption = michaelsOutputOrder.querySelector('input[value="pdf"]');
-      if (pdfOrderOption) pdfOrderOption.checked = true;
-    }
+    window.LabelKitMichaelsSessions.show(selectedKit === 'michaels');
+    document.querySelector('.generate-block .kehe-generate-head').classList.toggle('hidden', selectedKit === 'michaels');
 
     const docActions = document.getElementById('kehe-document-actions');
     docActions.classList.toggle('visible', selectedKit === 'kehe');
@@ -2914,6 +2939,7 @@
   /* B2B and partner feature logic lives in their workspace scripts. */
 
   function resetToSelection(updateHistory = true) {
+    window.LabelKitMichaelsSessions.show(false);
     if (typeof resetOperationsWorkspaceState === 'function') resetOperationsWorkspaceState();
     selectedKit = null;
     document.body.dataset.module = 'home';
@@ -2979,7 +3005,7 @@
 
   function setPreviewReady(isReady) {
     const btn = document.getElementById('btn-open-preview');
-    btn.disabled = !isReady;
+    btn.disabled = !isReady || (selectedKit === 'michaels' && !window.LabelKitMichaelsSessions.canSubmit());
     btn.classList.toggle('disabled', !isReady);
     if (selectedKit === 'kehe') {
       renderKeheUnifiedReport(keheCurrentExtractedSource);
@@ -3112,7 +3138,100 @@
     el.className = 'status-bar ' + type;
   }
 
+  const michaelsReportView = {query:'',status:'',source:'',sortKey:'',descending:false};
+  const michaelsReportCollator = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+  const michaelsSourceName = row => String(row.source || '').replace(/ · page \d+$/,'');
+
+  function visibleMichaelsReportRows() {
+    const query = michaelsReportView.query.trim().toLocaleLowerCase();
+    let rows = (currentReport?.rows || []).map((row,index)=>({row,index})).filter(({row})=>
+      (!michaelsReportView.status || row.status === michaelsReportView.status)
+      && (!michaelsReportView.source || michaelsSourceName(row) === michaelsReportView.source)
+      && (!query || reportColumns().some(([key])=>key !== 'serial' && String(row[key] ?? '').toLocaleLowerCase().includes(query))));
+    if (michaelsReportView.sortKey) {
+      const key = michaelsReportView.sortKey;
+      rows.sort((a,b)=>{
+        const left = a.row[key], right = b.row[key];
+        const leftEmpty = left == null || left === '', rightEmpty = right == null || right === '';
+        if (leftEmpty !== rightEmpty) return leftEmpty ? 1 : -1;
+        const compared = michaelsReportCollator.compare(String(left ?? ''),String(right ?? ''));
+        return (michaelsReportView.descending ? -compared : compared) || a.index-b.index;
+      });
+    }
+    return rows.map(({row},index)=>({...row,serial:index+1}));
+  }
+
+  function setMichaelsFilterOptions(id, label, values, selected) {
+    const node = document.getElementById(id);
+    const choices = ['',...new Set([...values,...(selected ? [selected] : [])])];
+    if (JSON.stringify([...node.options].map(option=>option.value)) !== JSON.stringify(choices)) {
+      node.replaceChildren(...choices.map(value=>new Option(value || label,value)));
+    }
+    node.value = selected;
+  }
+
+  function renderMichaelsReportView() {
+    if (selectedKit !== 'michaels' || !currentReport?.weekly) return;
+    const rawRows = currentReport.rows || [], columns = reportColumns();
+    setMichaelsFilterOptions('michaels-report-status','All statuses',
+      [...new Set(rawRows.map(row=>row.status).filter(Boolean))].sort(michaelsReportCollator.compare),michaelsReportView.status);
+    setMichaelsFilterOptions('michaels-report-source','All sources',
+      [...new Set(rawRows.map(michaelsSourceName).filter(Boolean))].sort(michaelsReportCollator.compare),michaelsReportView.source);
+    const sort = document.getElementById('michaels-report-sort');
+    const sortColumns = columns.filter(([key])=>key !== 'serial');
+    if (sort.options.length !== sortColumns.length+1) sort.replaceChildren(new Option('Original order',''),...sortColumns.map(([key,label])=>new Option(label,key)));
+    sort.value = michaelsReportView.sortKey;
+    const direction = document.getElementById('michaels-report-direction');
+    direction.disabled = !michaelsReportView.sortKey;
+    direction.textContent = michaelsReportView.descending ? 'Descending ↓' : 'Ascending ↑';
+    direction.setAttribute('aria-label', 'Sort direction: ' + (michaelsReportView.descending ? 'descending' : 'ascending'));
+    const rows = visibleMichaelsReportRows();
+    document.getElementById('match-table-head').innerHTML = renderReportHeader(columns);
+    document.getElementById('match-table-body').innerHTML = rows.length ? rows.map(row=>'<tr>'+columns.map(([key])=>
+      key === 'status' ? `<td class="${reportColumnClass(key)}">${formatStatusCell(row[key])}</td>`
+      : `<td class="${reportColumnClass(key)}" title="${escapeHtml(row[key] ?? '—')}">${escapeHtml(row[key] ?? '—')}</td>`).join('')+'</tr>').join('')
+      : `<tr><td class="empty-row" colspan="${columns.length}">${rawRows.length ? 'No rows match these filters. Reset to see all rows.' : 'No report details available for this batch.'}</td></tr>`;
+    document.getElementById('michaels-report-count').textContent = `Showing ${rows.length.toLocaleString()} of ${rawRows.length.toLocaleString()} rows`;
+    setExportReady(rows.length>0);
+  }
+
+  function updateMichaelsReportView() {
+    michaelsReportView.query = document.getElementById('michaels-report-search').value;
+    michaelsReportView.status = document.getElementById('michaels-report-status').value;
+    michaelsReportView.source = document.getElementById('michaels-report-source').value;
+    renderMichaelsReportView();
+  }
+
+  function changeMichaelsReportSort(key) {
+    michaelsReportView.sortKey = key;
+    michaelsReportView.descending = false;
+    renderMichaelsReportView();
+  }
+
+  function toggleMichaelsReportDirection() {
+    michaelsReportView.descending = !michaelsReportView.descending;
+    renderMichaelsReportView();
+  }
+
+  function resetMichaelsReportFilters(render = true) {
+    Object.assign(michaelsReportView,{query:'',status:'',source:'',sortKey:'',descending:false});
+    for (const id of ['michaels-report-search','michaels-report-status','michaels-report-source','michaels-report-sort']) document.getElementById(id).value = '';
+    if (render) renderMichaelsReportView();
+  }
+
+  document.getElementById('match-table-head').addEventListener('click',event=>{
+    const button = event.target.closest('[data-report-sort]');
+    if (!button || selectedKit !== 'michaels' || !currentReport?.weekly) return;
+    const key = button.dataset.reportSort;
+    if (michaelsReportView.sortKey === key) toggleMichaelsReportDirection();
+    else changeMichaelsReportSort(key);
+  });
+
   function reportColumns() {
+    if (selectedKit === 'michaels' && currentReport?.weekly) return [
+      ['serial','S.No.'],['order_number','Order #'],['status','Status'],['tracking','Tracking'],
+      ['details','PO / Store / SSCC'],['source','Source / page'],['note','Notes']
+    ];
     return currentConfig().columns;
   }
 
@@ -3129,6 +3248,7 @@
     const table = document.querySelector('.match-table');
     const wrap = document.querySelector('.match-table-wrap');
     if (!table) return;
+    document.getElementById('michaels-report-controls').hidden = mode !== 'michaels' || !currentReport?.weekly;
     table.classList.toggle('michaels-report-table', mode === 'michaels');
     table.classList.toggle('kehe-report-table', mode === 'kehe');
     table.classList.toggle('document-report-table', mode !== 'michaels' && mode !== 'kehe');
@@ -3140,6 +3260,11 @@
 
   function renderReportHeader(columns) {
     return '<tr>' + columns.map(([key, label]) => {
+      if (selectedKit === 'michaels' && currentReport?.weekly && key !== 'serial') {
+        const active = michaelsReportView.sortKey === key;
+        const direction = active ? (michaelsReportView.descending ? 'descending' : 'ascending') : 'none';
+        return `<th class="${reportColumnClass(key)}" aria-sort="${direction}"><button class="michaels-report-sort-heading" type="button" data-report-sort="${escapeHtml(key)}">${escapeHtml(label)}${active ? (michaelsReportView.descending ? ' ↓' : ' ↑') : ''}</button></th>`;
+      }
       return `<th class="${reportColumnClass(key)}">${escapeHtml(label)}</th>`;
     }).join('') + '</tr>';
   }
@@ -3159,6 +3284,7 @@
   }
 
   function renderEmptyReport() {
+    resetMichaelsReportFilters(false);
     const cfg = currentConfig();
     const columns = reportColumns();
     document.getElementById('report-title').textContent = cfg.reportTitle;
@@ -3177,7 +3303,8 @@
   function renderSummary(report) {
     const cfg = currentConfig();
     const summary = (report && report.summary) || {};
-    const knownEntries = cfg.summaryLabels
+    const labels = report?.weekly ? [['weekly_total','Batch total'],['matched_pages','Matched'],['remaining','Orders left'],['xml_needed','XML needed'],['shipping_needed','Shipping labels needed']] : cfg.summaryLabels;
+    const knownEntries = labels
       .filter(([key]) => Object.prototype.hasOwnProperty.call(summary, key))
       .map(([key, label]) => [label, summary[key]]);
 
@@ -3207,17 +3334,26 @@
     currentCsvName = null;
     const cfg = currentConfig();
     const columns = reportColumns();
+    if (report?.weekly) {
+      currentCsvColumns = columns;
+      currentCsvName = 'michaels_weekly_matching.csv';
+    }
     const rows = (report && report.rows) || [];
 
     const rules = selectedKit === 'michaels' && report && Array.isArray(report.matching_rules) && report.matching_rules.length
       ? report.matching_rules.join(' • ')
       : cfg.reportRules;
 
-    document.getElementById('report-title').textContent = cfg.reportTitle;
+    document.getElementById('report-title').textContent = report?.weekly ? 'Batch matching & remaining orders' : cfg.reportTitle;
     document.getElementById('match-rules').textContent = rules;
     setReportTableMode(selectedKit);
     renderSummary(report);
     document.getElementById('match-table-head').innerHTML = renderReportHeader(columns);
+
+    if (selectedKit === 'michaels' && report?.weekly) {
+      renderMichaelsReportView();
+      return;
+    }
 
     const bodyEl = document.getElementById('match-table-body');
     if (!rows.length) {
@@ -3256,7 +3392,9 @@
     };
 
     const lines = [headers.join(',')];
-    currentReport.rows.forEach(row => {
+    const exportRows = selectedKit === 'michaels' && currentReport.weekly ? visibleMichaelsReportRows() : currentReport.rows;
+    if (!exportRows.length) return;
+    exportRows.forEach(row => {
       lines.push(cols.map(([key]) => escapeCsv(row[key])).join(','));
     });
 
@@ -3335,7 +3473,9 @@
       return;
     }
     const cfg = currentConfig();
-    const isReady = cfg.requiresPdf ? (xmlFiles.length > 0 && pdfFiles.length > 0) : xmlFiles.length > 0;
+    const isReady = selectedKit === 'michaels'
+      ? xmlFiles.length > 0 || pdfFiles.length > 0 || window.LabelKitMichaelsSessions.hasSources()
+      : cfg.requiresPdf ? (xmlFiles.length > 0 && pdfFiles.length > 0) : xmlFiles.length > 0;
     btn.disabled = !isReady;
 
     const palletBtn = document.getElementById('btn-kehe-pallet-label');
@@ -3411,6 +3551,21 @@
   }
 
   async function openPreview() {
+    if (!blobUrl && selectedKit === 'michaels' && currentResultId && downloadBlobUrl) {
+      const resultId = currentResultId;
+      setPreviewReady(false);
+      setStatus('Loading the combined preview. Your files are ready for download.', 'info');
+      try {
+        const preview = await window.LabelKitAPI.blob(`/results/${encodeURIComponent(resultId)}/preview`, {}, 0);
+        if (currentResultId !== resultId || selectedKit !== 'michaels') return;
+        blobUrl = window.LabelKitPreview.create(preview);
+      } catch (error) {
+        if (currentResultId === resultId) setStatus('Files are ready, but the preview could not be loaded. Download the ZIP or try the preview again.', 'error');
+        return;
+      } finally {
+        if (currentResultId === resultId) setPreviewReady(true);
+      }
+    }
     if (!blobUrl) return;
     await navigateToRoute(`${getCurrentPage()}/preview`);
   }
@@ -3463,30 +3618,29 @@
     document.getElementById('preview-panel').classList.remove('visible');
   }
 
-  function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
-
   async function waitForGeneration(resultId) {
-    const deadline = Date.now() + (10 * 60 * 1000);
-    while (Date.now() < deadline) {
-      const data = await window.LabelKitAPI.json(`/results/${encodeURIComponent(resultId)}/status`, {}, 0);
-
-      if (data.report) renderReport(data.report);
-      if (data.status === 'complete') return data;
-      if (data.status === 'error') throw new Error(data.detail || 'Generation failed.');
-
-      setStatus(data.detail || 'Still generating…', 'info');
-      await sleep(500);
-    }
-    throw new Error('Generation is taking too long. Please try a smaller batch.');
+    return window.LabelKitGenerationProgress.waitForJob(resultId, {
+      getStatus: id => window.LabelKitAPI.json(`/results/${encodeURIComponent(id)}/status`, {}, 0),
+      onUpdate: data => {
+        if (data.report && (selectedKit !== 'michaels' || !window.LabelKitMichaelsSessions.hasReport())) renderReport(data.report);
+        setStatus(data.detail || 'Still generating...', 'info');
+        window.LabelKitGenerationProgress.update(data.detail, resultId);
+        if (selectedKit === 'michaels') window.LabelKitMichaelsSessions.update();
+      },
+    });
   }
 
-  async function generate() {
-    if (!selectedKit) return;
+  async function generate(savedAction = {}) {
+    if (!selectedKit || window.LabelKitGenerationProgress.isActive()) return;
     const cfg = currentConfig();
-    if (cfg.requiresPdf && (!xmlFiles.length || !pdfFiles.length)) return;
-    if (!cfg.requiresPdf && !xmlFiles.length) return;
+    const showGenerationProgress = selectedKit === 'michaels';
+    const generationStatus = (message, kind) => setStatus(showGenerationProgress ? '' : message, showGenerationProgress ? '' : kind);
+    const restoringSaved = selectedKit === 'michaels' && savedAction.viewResult;
+    let resultSummary = null;
+    if (!restoringSaved && showGenerationProgress && (!window.LabelKitMichaelsSessions.canSubmit()
+        || (!xmlFiles.length && !pdfFiles.length && !window.LabelKitMichaelsSessions.hasSources()))) return;
+    if (!showGenerationProgress && cfg.requiresPdf && (!xmlFiles.length || !pdfFiles.length)) return;
+    if (!showGenerationProgress && !cfg.requiresPdf && !xmlFiles.length) return;
 
     const btn = document.getElementById('btn-generate');
     const spinner = document.getElementById('spinner');
@@ -3498,7 +3652,7 @@
     icon.style.display = 'none';
     lbl.textContent = 'Generating…';
 
-    setStatus('Processing…', 'info');
+    generationStatus('Processing…', 'info');
     document.getElementById('refresh-warning').classList.add('visible');
     setDownloadReady(false);
     setExportReady(false);
@@ -3521,25 +3675,37 @@
     }
     if (cfg.requiresPdf) {
       pdfFiles.forEach(f => form.append('pdf_files', f));
-      const selectedOrder = document.querySelector('input[name="michaels-output-order"]:checked');
-      form.append('group_by_pdf', String(!selectedOrder || selectedOrder.value === 'pdf'));
+      form.append('group_by_pdf', 'true');
     }
 
+    if (showGenerationProgress) {
+      window.LabelKitGenerationProgress.start({ xmlFiles, pdfFiles, currentRoute: getRouteFromHash(), restoring: restoringSaved });
+    }
     try {
-      const res = await window.LabelKitAPI.response(cfg.endpoint, { method: 'POST', body: form }, 0);
+      const res = showGenerationProgress
+        ? await window.LabelKitMichaelsSessions.request(form, savedAction.viewResult)
+        : await window.LabelKitAPI.response(cfg.endpoint, { method: 'POST', body: form }, 0);
       const resultIdFromHeader = res.headers.get('X-Result-Id');
       const contentType = (res.headers.get('content-type') || '').toLowerCase();
 
-      currentResultId = resultIdFromHeader;
+      currentResultId = resultIdFromHeader || savedAction.viewResult || null;
 
       if (contentType.includes('application/json')) {
         const payload = await res.json().catch(() => ({}));
         currentResultId = currentResultId || payload.result_id;
         if (!currentResultId) throw new Error(payload.detail || 'Generation could not be started.');
 
-        setStatus(payload.detail || 'Files uploaded. Generation started…', 'info');
+        generationStatus(payload.detail || 'Files uploaded. Generation started…', 'info');
+        if (showGenerationProgress) window.LabelKitGenerationProgress.update(payload.detail, currentResultId);
         const status = await waitForGeneration(currentResultId);
+        resultSummary = status.report?.summary || null;
+        if (status.status === 'needs_matching') {
+          window.LabelKitGenerationProgress.pending(status.detail);
+          generationStatus(status.detail, 'info');
+          return;
+        }
 
+        if (showGenerationProgress) window.LabelKitGenerationProgress.update('Generation complete. Downloading your files...', currentResultId);
         const fileRes = await window.LabelKitAPI.response(`/results/${encodeURIComponent(currentResultId)}/file`, {}, 0);
 
         const downloadBlob = await fileRes.blob();
@@ -3548,19 +3714,17 @@
         setDownloadPresentation(status.output_filename || cfg.outputName, outputMediaType);
 
         if (outputMediaType.includes('zip')) {
-          blobUrl = window.LabelKitPreview.create(await window.LabelKitAPI.blob(`/results/${encodeURIComponent(currentResultId)}/preview`, {}, 0));
+          // Michaels can download its finished ZIP without first loading a large combined preview.
+          if (!showGenerationProgress) {
+            blobUrl = window.LabelKitPreview.create(await window.LabelKitAPI.blob(`/results/${encodeURIComponent(currentResultId)}/preview`, {}, 0));
+          }
           setDownloadReady(true, downloadBlobUrl);
           setPreviewReady(true);
           const outputPages = Number(status.report?.summary?.output_pages || 0);
           const perFileLimit = Number(status.report?.summary?.page_limit_per_file || 0);
           const outputFileCount = Number(status.report?.summary?.separate_output_files || status.separate_output_names?.length || 0);
           if (selectedKit === 'michaels' && status.report?.summary?.page_limited_split && outputPages > perFileLimit && perFileLimit > 0) {
-            const downloadParts = window.confirm(
-              `This Michaels output contains ${outputPages.toLocaleString()} pages, exceeding ${perFileLimit.toLocaleString()} pages per PDF. `
-              + `It has been split into ${outputFileCount} numbered PDFs in ${status.output_filename}. Download the ZIP now?`
-            );
-            if (downloadParts) document.getElementById('btn-download').click();
-            else setStatus(`Michaels output is ready: ${outputPages.toLocaleString()} pages in ${outputFileCount} PDFs. Use Download ZIP when ready.`, 'info');
+            generationStatus(`Michaels output is ready: ${outputPages.toLocaleString()} pages in ${outputFileCount} PDFs. Download the ZIP below.`, 'info');
           }
         } else {
           blobUrl = downloadBlobUrl;
@@ -3571,9 +3735,6 @@
           setActivePreviewFormat('rollo');
         }
 
-        if (status.report) {
-          renderReport(status.report);
-        }
       } else {
         const blob = await res.blob();
         if (blobUrl && selectedKit !== 'kehe') window.LabelKitPreview.release(blobUrl);
@@ -3596,23 +3757,47 @@
         }
       }
 
-      setStatus('Generated successfully. Opening preview popup…', 'info');
-      try {
-        await openPreview();
-        setStatus('Preview opened and report updated below the button.', 'success');
-      } catch (previewErr) {
-        showPreviewFallback('Preview could not be rendered in this browser session. Use Download PDF to open the file directly.');
-        setStatus('PDF generated and the report is ready, but the in-app preview could not be rendered here.', 'error');
+      if (showGenerationProgress) {
+        window.LabelKitGenerationProgress.finish({
+          message: window.LabelKitMichaelsSessions.receipt(),
+          downloadLabel: document.getElementById('btn-download-label').textContent,
+          outputPages: Number(resultSummary?.output_pages || currentReport?.summary?.output_pages || 0),
+          fileCount: Number(resultSummary?.separate_output_files || resultSummary?.output_files || 0),
+          pendingPages: Number(resultSummary?.pending_pages || 0),
+          onDownload: () => document.getElementById('btn-download').click(),
+          onPreview: async () => {
+            try {
+              await openPreview();
+            } catch (previewErr) {
+              showPreviewFallback('Preview could not be rendered here. Download the file to open it directly.');
+              generationStatus('Files are ready, but the in-app preview could not be rendered.', 'error');
+            }
+          },
+        });
+        const pendingCount = Number(resultSummary?.pending_pages || 0);
+        generationStatus(pendingCount ? `Matched files are ready. ${pendingCount} shipping page(s) remain pending; add missing files and generate again.`
+          : 'Your files are ready. Download them or open the preview below.', pendingCount ? 'info' : 'success');
+      } else {
+        generationStatus('Generated successfully. Opening preview popup…', 'info');
+        try {
+          await openPreview();
+          generationStatus('Preview opened and report updated below the button.', 'success');
+        } catch (previewErr) {
+          showPreviewFallback('Preview could not be rendered in this browser session. Use Download PDF to open the file directly.');
+          generationStatus('PDF generated and the report is ready, but the in-app preview could not be rendered here.', 'error');
+        }
       }
     } catch (err) {
-      if (err.payload?.report) renderReport(err.payload.report);
-      setStatus('Error: ' + (err.message || 'Generation failed.'), 'error');
+      if (err.report || err.payload?.report) renderReport(err.report || err.payload.report);
+      generationStatus('Error: ' + (err.message || 'Generation failed.'), 'error');
+      if (showGenerationProgress) window.LabelKitGenerationProgress.fail(err);
     } finally {
       btn.disabled = false;
       spinner.classList.remove('visible');
       icon.style.display = '';
       lbl.textContent = cfg.generateLabel;
       document.getElementById('refresh-warning').classList.remove('visible');
+      if (showGenerationProgress) await window.LabelKitMichaelsSessions.refresh();
       checkReady();
     }
   }
