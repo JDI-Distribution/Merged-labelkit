@@ -4,7 +4,8 @@ LabelKit is JDI Distribution's internal document-production application for sale
 
 Michaels uses a temporary batch for each visit. It reuses accepted files and OCR,
 continues unique packing-list numbers, and shows partial output plus missing-file
-warnings in one searchable, sortable table. Leaving or reloading clears the batch.
+warnings in one searchable, sortable table. Each Michaels visit asks whether to
+continue the existing batch or explicitly clear it and start fresh.
 No permanent Michaels order history is retained. Temporary cloud checkpoints
 follow the visit and inactivity cleanup policy described below.
 
@@ -81,13 +82,25 @@ same table; they are not added again to the count shortfall.
 The table supports search, status/source filters, sorting, and S.No. for visible
 rows. Printed numbers are separate from S.No. Batch totals describe all orders;
 Excel export follows the filtered/sorted view. Filters survive live updates but
-clear with the temporary visit. Progress, page counts, elapsed time, download and
+reset when reopening Michaels. Progress, page counts, elapsed time, download and
 preview actions appear inline, without a progress popup.
 
-Download output before leaving Michaels, closing/reloading the page, or starting
-a new batch. Separate tabs have separate batches. Batch control uses ordinary
-HTTP requests; the page refreshes progress and keeps its visit active while open.
-A temporary network problem does not discard a Catalyst batch.
+Every time Michaels opens, a centered popup offers **Continue existing batch**
+or **Clear and start fresh**. Continue preserves uploaded files, completed orders,
+and original numbering, including after navigation or reload. Tabs signed in to
+the same account use the existing batch. New batch creation is serialized across
+instances so two tabs cannot accidentally start separate batches at once.
+
+Starting fresh requires checking an acknowledgement that the previous files,
+progress and outputs will be permanently removed. The popup provides a download
+link when output exists and explains that numbering restarts at 1 and other tabs
+using the cleared batch will stop. The API rejects a fresh start while an active
+batch remains and rejects clearing without explicit confirmation. Cancelling
+preserves the existing batch. Document processing remains inline, not in a modal.
+
+Batch control uses ordinary HTTP requests. The page refreshes progress and keeps
+the selected batch active while open. A transient network problem does not
+discard the batch. No new permanent account credentials are required.
 
 Locally, XML/PDFs and SQLite checkpoints remain in a temporary visit directory.
 On Catalyst, the `MichaelsTemporaryBatches` Data Store table holds owner-scoped
@@ -101,7 +114,7 @@ Create the table in Development before deploying this code, with these columns:
 | --- | --- | --- |
 | BatchID | varchar(32) | Unique, mandatory |
 | ParentID | varchar(32) | Mandatory |
-| Owner | varchar(320) | Mandatory |
+| Owner | varchar(255) | Mandatory |
 | Revision | varchar(32) | Mandatory |
 | Payload | text | Mandatory |
 
@@ -112,21 +125,28 @@ access. Existing application role checks and per-batch owner checks still apply.
 The Docker image enables the endpoint with `MICHAELS_TEMPORARY_BATCHES=1`.
 
 Workers publish completed OCR, numbering and output checkpoints using a
-conditional revision update. A renewable execution lease is refreshed every
+conditional revision update (verified against Development ZCQL). A renewable execution lease is refreshed every
 10 seconds. A worker that stops renewing can be replaced after 120 seconds;
 this is a recovery lock, not a job-duration limit. Continue rehydrates the
 shared ledger, reuses completed work and retries unfinished work. Older workers
 cannot publish over a replacement worker. Cloud storage availability, capacity
 and authenticated conditional-update behavior must be verified on Catalyst.
 
-Normal navigation revokes the batch and requests deletion. Stratus prefix
-deletion can be asynchronous; closed pointers remain until cleanup confirms
-that their files are gone and in-flight execution has had time to stop.
+Navigation and reload retain the batch for the next Continue/Clear choice.
+Only acknowledged clearing revokes access and requests deletion. Stratus prefix
+deletion can be asynchronous; closed pointers remain until subsequent cleanup
+confirms that their files are gone and in-flight execution has had time to stop.
 User-selected retention is **one hour of inactivity**, with cleanup on the next
-Michaels activity, not a scheduled job. Therefore idle cloud files can remain
-past one hour until that next activity occurs. There is no order-history UI and
-no resume after deliberately leaving/reloading Michaels. Local restarts lose
-local visits; cloud instance replacement can recover published checkpoints.
+Michaels activity, not a scheduled job. Files may remain past one hour until that
+next activity. There is no permanent order-history UI. Local server restarts lose
+local batches; Catalyst instance replacement can recover published checkpoints.
+
+Development resources were created and verified on December 8, 2026:
+`MichaelsTemporaryBatches` table ID `27327000000512005`; private Stratus bucket
+`jdi-labelkit-michaels-temporary`, with encryption enabled and versioning disabled.
+Ordinary App Users have no direct table access; bucket policy denies direct
+end-user object access. Backend routes enforce ownership. Production resources
+and deployment must be verified separately; this workflow does not promote them.
 
 Release `2026.12.08-michaels-batches.1` used a WebSocket-only visit and failed
 AppSail transport acceptance; do not promote it. Its verified rollback is

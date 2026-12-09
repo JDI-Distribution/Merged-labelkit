@@ -16,6 +16,7 @@ import sqlite3
 import threading
 import time
 import uuid
+import hashlib
 
 from fastapi import HTTPException
 
@@ -116,22 +117,59 @@ class CloudRepository:
             row, value = self.read(key, owner, closed=closed)
             next_value = change(copy.deepcopy(value))
             revision = uuid.uuid4().hex
-            # A following heartbeat may already have advanced Revision by the
-            # confirmation read. Preserve a short publication receipt chain.
-            next_value['_receipts'] = (value.get('_receipts',[]) + [revision])[-16:]
-            self.app.zcql().execute_query(
+            updated = self.app.zcql().execute_query(
                 f'UPDATE {TABLE} SET Revision={sql(revision)}, Payload={sql(canonical(next_value).decode())} '
                 f'WHERE ROWID={sql(row["ROWID"])} AND Revision={sql(row["Revision"])}')
-            current, saved = self.read(key, owner, closed=True)
-            if current['Revision'] == revision or revision in saved.get('_receipts',[]):
-                return saved
+            # Verified against Development: conditional UPDATE returns the changed
+            # row, or [] when another writer already changed Revision.
+            if any(item.get(TABLE,item).get('Revision') == revision for item in updated):
+                return next_value
         raise HTTPException(409, 'Batch progress changed. Refresh and try again.')
 
     def create(self, owner):
         key = uuid.uuid4().hex
         self.insert(key, owner, dict(kind='batch', folder=key, snapshot=None,
-                                    root=None, lease=None, last_seen=time.time(), closed=False))
+                                    root=None, lease=None, last_seen=time.time(), created=time.time(), closed=False))
         return key
+
+    def owned(self, owner):
+        result = []
+        cursor = '0'
+        while True:
+            rows = self.app.zcql().execute_query(
+                f'SELECT * FROM {TABLE} WHERE Owner={sql(owner)} AND ROWID>{sql(cursor)} ORDER BY ROWID ASC LIMIT 200')
+            if not rows:
+                break
+            for item in rows:
+                row = item.get(TABLE,item)
+                cursor = str(row['ROWID'])
+                head = json.loads(row['Payload'])
+                if head.get('kind') != 'batch' or head.get('closed') or time.time()-head['last_seen'] >= 3600:
+                    continue
+                result.append(dict(visit_id=row['BatchID'],created=head.get('created',head['last_seen']),
+                                   **head.get('summary',{})))
+        return sorted(result,key=lambda item:item['created'],reverse=True)
+
+    def create_exclusive(self, owner):
+        # A short-lived owner lock prevents two tabs from creating separate fresh
+        # batches at the same time. It contains no order data and is removed.
+        key = hashlib.sha256(('michaels-start:'+owner).encode()).hexdigest()[:32]
+        if self.row(key) is None:
+            try:
+                self.insert(key,owner,dict(kind='start_lock',lease=None,last_seen=time.time()))
+            except Exception:
+                row = self.row(key)
+                if not row or row['Owner'] != owner or json.loads(row['Payload']).get('kind') != 'start_lock':
+                    raise
+        token, _ = self.claim(key,owner)
+        try:
+            if self.owned(owner):
+                raise HTTPException(409,'Continue your existing batch, or confirm clearing it before starting fresh.')
+            return self.create(owner)
+        finally:
+            row = self.row(key)
+            if row and (json.loads(row['Payload']).get('lease') or {}).get('token') == token:
+                self.app.zcql().execute_query(f'DELETE FROM {TABLE} WHERE ROWID={sql(row["ROWID"])} AND Revision={sql(row["Revision"])}')
 
     def folder(self, head):
         return StratusObjects(self, head)
@@ -163,8 +201,11 @@ class CloudRepository:
         return self.mutate(key, owner, change)
 
     def close(self, key, owner):
-        head = self.mutate(key, owner, lambda h: dict(h, closed=True, lease=None,
-                           closed_at=h.get('closed_at',time.time())), closed=True)
+        def revoke(head):
+            if head.get('kind') != 'batch':
+                raise HTTPException(404,'Batch not found.')
+            return dict(head,closed=True,lease=None,closed_at=head.get('closed_at',time.time()))
+        head = self.mutate(key, owner, revoke, closed=True)
         # Revocation is committed before deleting any files. Retain the closed row
         # if cleanup fails so a later cleanup can finish instead of orphaning data.
         self.folder(head).delete()
@@ -317,6 +358,7 @@ class SharedSessionStore(SessionStore):
                 terminal = bool(terminal_run and terminal_run['result_id'] == (public.get('run') or {}).get('result_id')
                                 and terminal_run['status'] in {'complete','partial','needs_matching','error'})
                 return dict(head, snapshot=file_id, root=self.root.as_posix(),
+                            summary={key:public.get(key) for key in ('total','completed','has_xml','has_pdf','saved_result_id')},
                             lease=None if terminal else dict(token=self.token, until=time.time()+LEASE_SECONDS))
             previous_snapshot = self.head.get('snapshot')
             self.head = self.repository.mutate(self.visit_id, self.owner, publish)
@@ -466,6 +508,9 @@ def cleanup_expired(repository, now=None):
             row = item.get(TABLE, item)
             cursor = str(row['ROWID'])
             head = json.loads(row['Payload'])
+            if head.get('kind') == 'start_lock' and not lease_active(head) and now-head['last_seen'] >= LEASE_SECONDS:
+                repository.app.zcql().execute_query(f'DELETE FROM {TABLE} WHERE ROWID={sql(row["ROWID"])} AND Revision={sql(row["Revision"])}')
+                continue
             if head.get('kind') != 'batch':
                 continue
             if head.get('closed') or now-head['last_seen'] >= 3600:

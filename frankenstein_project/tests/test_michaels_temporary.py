@@ -26,7 +26,7 @@ def http_visit(client, unused_path=None, headers=None):
     class VisitReply:
         def receive_json(self):return reply.json()
     try:yield VisitReply()
-    finally:client.post('/michaels/temporary/'+reply.json()['visit_id']+'/close')
+    finally:client.post('/michaels/temporary/'+reply.json()['visit_id']+'/close',data={'confirmed':'true'})
 
 
 def test_atomic_checkpoints_support_concurrent_readers_and_writers():
@@ -179,24 +179,27 @@ def test_beacon_cleanup_waits_for_worker_and_download_references():
         visit.close()  # Repeated close after beacon is harmless.
 
 
-def test_parallel_visits_are_independent_and_close_is_owner_scoped():
-    with TemporaryDirectory() as directory, patch.object(temporary, 'process_root', return_value=Path(directory)):
-        with TestClient(app) as client:
-            with http_visit(client, '/michaels/temporary/live') as first, http_visit(client, '/michaels/temporary/live') as second:
-                a,b=first.receive_json()['visit_id'],second.receive_json()['visit_id']
-                assert a!=b
-                response=client.post('/michaels/temporary/'+a,data={'total':'2'},files={'xml_files':('orders.xml',xml_fixture(),'application/xml')})
-                assert response.status_code==200
-                run=response.json()['result_id']
-                repeated=client.post('/michaels/temporary/'+a,data={'total':'2'},files={'xml_files':('renamed.xml',xml_fixture(),'application/xml')})
-                assert repeated.json()['result_id']==run
-                assert repeated.json()['added_files']==0
-                assert client.get('/michaels/temporary/'+a).json()['has_xml']
-                assert not client.get('/michaels/temporary/'+b).json()['has_xml']
-                with patch.object(temporary,'actor',return_value='someone else'):
-                    assert client.post('/michaels/temporary/'+a+'/close').status_code==410
-                assert client.post('/michaels/temporary/'+a+'/close').status_code==200
-                assert client.get('/michaels/temporary/'+b).status_code==200
+def test_existing_batch_requires_confirmed_cleanup_before_fresh_start():
+    with TemporaryDirectory() as directory, patch.object(temporary,'process_root',return_value=Path(directory)), TestClient(app) as client:
+        a=client.post('/michaels/temporary/start').json()['visit_id']
+        url='/michaels/temporary/'+a
+        assert client.post('/michaels/temporary/start').status_code==409
+        assert client.get('/michaels/temporary').json()['batches'][0]['visit_id']==a
+        response=client.post(url,data={'total':'2'},files={'xml_files':('orders.xml',xml_fixture(),'application/xml')})
+        assert response.status_code==200
+        run=response.json()['result_id']
+        repeated=client.post(url,data={'total':'2'},files={'xml_files':('same.xml',xml_fixture(),'application/xml')})
+        assert repeated.json()['result_id']==run
+        assert client.post(url+'/close').status_code==400
+        with patch.object(temporary,'actor',return_value='someone else'):
+            assert client.post(url+'/close',data={'confirmed':'true'}).status_code==410
+            assert client.get('/michaels/temporary').json()['batches']==[]
+        assert client.get(url).json()['has_xml']
+        assert client.post(url+'/close',data={'confirmed':'true'}).status_code==200
+        assert client.get('/michaels/temporary').json()['batches']==[]
+        fresh=client.post('/michaels/temporary/start').json()['visit_id']
+        assert fresh!=a
+        client.post('/michaels/temporary/'+fresh+'/close',data={'confirmed':'true'})
 
 
 def test_http_rejects_cross_origin_browser():

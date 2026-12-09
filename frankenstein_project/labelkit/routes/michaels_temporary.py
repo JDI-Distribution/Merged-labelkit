@@ -90,6 +90,7 @@ class Visit:
         self.id, self.owner = uuid.uuid4().hex, owner
         self.closed, self.references = False, 0
         self.last_seen = time.time()
+        self.created = self.last_seen
         self.root = process_root() / self.id
         self.store = VisitStore(self, self.root)
         with MUTEX:
@@ -191,7 +192,27 @@ def start(request: Request):
         for old in list(VISITS.values()):
             if time.time() - old.last_seen >= 3600:
                 old.close()
-    return {'visit_id': Visit(owner).id}
+        if any(visit.owner == owner for visit in VISITS.values()):
+            raise HTTPException(409,'Continue your existing batch, or confirm clearing it before starting fresh.')
+        return {'visit_id': Visit(owner).id}
+
+
+@router.get('')
+def choices(request: Request):
+    owner = actor(request)
+    if cloud_enabled():
+        from labelkit import michaels_cloud_http as cloud
+        return cloud.choices(request,owner)
+    result = []
+    with MUTEX:
+        for visit in list(VISITS.values()):
+            if time.time()-visit.last_seen >= 3600:
+                visit.close()
+            elif visit.owner == owner:
+                state = batches.overview(visit.store,owner,'current')
+                result.append(dict(visit_id=visit.id,created=visit.created,
+                                   **{key:state.get(key) for key in ('total','completed','has_xml','has_pdf','saved_result_id')}))
+    return {'batches':sorted(result,key=lambda item:item['created'],reverse=True)}
 
 
 def same_origin(origin, connection):
@@ -223,10 +244,13 @@ async def process(request: Request, visit_id: str, total: int = Form(...),
 
 
 @router.post('/{visit_id}/close')
-def close(request: Request, visit_id: str):
+def close(request: Request, visit_id: str, confirmed: bool = Form(False)):
+    owner = actor(request,'generate')
+    if not confirmed:
+        raise HTTPException(400,'Confirm that you have downloaded what you need and want to permanently clear this batch.')
     if cloud_enabled():
         from labelkit import michaels_cloud_http as cloud
-        cloud.repository(request).close(visit_id, actor(request))
+        cloud.repository(request).close(visit_id, owner)
         return {'closed': True}
     visit_for(request, visit_id).close()
     return {'closed': True}

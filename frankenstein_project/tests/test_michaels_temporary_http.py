@@ -34,7 +34,7 @@ def test_native_http_continuation_and_disconnect(tmp_path):
     def live_visit():
         value=json.loads(request('/michaels/temporary/start',b''))
         try:yield value
-        finally:request('/michaels/temporary/'+value['visit_id']+'/close',b'')
+        finally:request('/michaels/temporary/'+value['visit_id']+'/close',b'confirmed=true','application/x-www-form-urlencoded')
     def submit(visit,pdf,name,xml=None):
         boundary='TemporaryNativeQA';chunks=[f'--{boundary}\r\nContent-Disposition: form-data; name="total"\r\n\r\n3\r\n'.encode()]
         files=[('pdf_files',name,'application/pdf',pdf)]

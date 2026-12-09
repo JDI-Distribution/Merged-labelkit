@@ -58,7 +58,7 @@ class FakePlatform:
         folder=self.folders.get(prefix.rstrip('/'));return {'contents':list(folder.files) if folder else []}
     def execute_query(self,query):
         with self.lock:
-            rows=self.db.execute(query).fetchall(); self.db.commit()
+            rows=self.db.execute(query+(' RETURNING *' if query.startswith('UPDATE ') else '')).fetchall(); self.db.commit()
             return [{'MichaelsTemporaryBatches':dict(row)} for row in rows]
     def insert_row(self,row):
         with self.lock:
@@ -187,7 +187,9 @@ def test_http_partial_continue_rehydrates_on_other_instance_and_closes(tmp_path)
         assert client.get(url).json()['completed']==2
         assert state['status']=='complete'
         assert len(platform.folders)==before
-        assert client.post(url+'/close').status_code==200
+        assert client.post(url+'/close').status_code==400
+        assert client.get(url).status_code==200
+        assert client.post(url+'/close',data={'confirmed':'true'}).status_code==200
         assert client.get(url).status_code==410
         assert client.get('/results/'+second+'/status').status_code==404
         assert not platform.folders

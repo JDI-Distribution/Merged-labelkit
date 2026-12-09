@@ -1,12 +1,18 @@
 const { test, expect } = require('@playwright/test');
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/michaels/temporary',route=>route.fulfill({json:{batches:[]}}));
   await page.route('**/michaels/temporary/start', route => route.fulfill({json:{visit_id:'browser-visit'}}));
   await page.route('**/michaels/temporary/*/close', route => route.fulfill({json:{closed:true}}));
   await page.route(/\/michaels\/temporary\/(?!start(?:\?|$))[^/]+$/, route => route.request().method() === 'GET'
     ? route.fulfill({ json: { total: null, completed: 0, remaining: null, missing: [], has_xml: false, has_pdf: false, run: null } })
     : route.fallback());
 });
+
+async function enterMichaels(page) {
+  await page.goto('/#michaels');
+  await page.locator('#michaels-batch-fresh').click();
+}
 
 async function postJob(page, handler) {
   await page.route(/\/michaels\/temporary\/(?!start(?:\?|$))[^/]+$/, route => route.request().method() === 'POST' ? handler(route) : route.fallback());
@@ -32,7 +38,7 @@ function fixturePdf() {
 }
 
 async function upload(page) {
-  await page.goto('/#michaels');
+  await enterMichaels(page);
   // Runtime configuration and initial routing finish asynchronously after HTML loads.
   await expect(page.locator('#xml-zone')).toBeVisible();
   await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
@@ -207,7 +213,7 @@ test('weekly screen asks only for total, keeps old files and identifies remainin
   });
   await page.route(`**/results/${resultId}/status`, route => route.fulfill({json:{result_id:resultId,status:'complete',output_filename:'weekly.pdf',report:{summary:{output_pages:1},rows:[]}}}));
   await page.route(`**/results/${resultId}/file`, route => route.fulfill({contentType:'application/pdf',body:fixturePdf()}));
-  await page.goto('/#michaels');
+  await enterMichaels(page);
   await expect(page.locator('#xml-zone')).toBeVisible();
   await page.locator('#michaels-weekly-total').fill('500');
   await expect(page.locator('#michaels-weekly-summary')).toHaveText('100 of 500 orders completed');
@@ -243,41 +249,8 @@ test('weekly screen asks only for total, keeps old files and identifies remainin
 });
 
 
-test('leaving, reloading and starting again discard the temporary batch', async ({ page }) => {
-  let visits=0, closed=0;
-  await page.route('**/michaels/temporary/start', route => route.fulfill({json:{visit_id:'visit-'+(++visits)}}));
-  await page.route('**/michaels/temporary/*/close', route => { closed++; return route.fulfill({json:{closed:true}}); });
-  await page.route(/\/michaels\/temporary\/(?!start(?:\?|$))[^/]+$/, route => route.fulfill({json:{total:null,completed:0,has_xml:visits===1,has_pdf:false,run:null}}));
-  await page.goto('/#michaels');
-  await expect.poll(()=>visits).toBe(1);
-  await page.locator('#michaels-weekly-total').fill('500');
-  await page.locator('#xml-input').setInputFiles({name:'old.xml',mimeType:'application/xml',buffer:Buffer.from('<ASN/>')});
-  await page.locator('#pdf-input').setInputFiles({name:'old.pdf',mimeType:'application/pdf',buffer:fixturePdf()});
-  page.once('dialog', dialog => dialog.dismiss());
-  await page.locator('#michaels-new-batch').click();
-  await expect(page.locator('#michaels-weekly-total')).toHaveValue('500');
-  page.once('dialog', dialog => dialog.accept());
-  await page.locator('#michaels-new-batch').click();
-  await expect.poll(()=>visits).toBe(2);
-  await expect(page.locator('#michaels-weekly-total')).toHaveValue('');
-  await expect(page.locator('#xml-file-list .file-chip')).toHaveCount(0);
-  await expect(page.locator('#pdf-file-list .file-chip')).toHaveCount(0);
-  await page.locator('#michaels-weekly-total').fill('200');
-  await page.reload();
-  await expect.poll(()=>visits).toBe(3);
-  await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
-  await expect(page.locator('#michaels-weekly-total')).toHaveValue('');
-  await expect(page.locator('#btn-generate')).toBeDisabled();
-  const beforeLeaving = closed;
-  await page.locator('#btn-change-kit').click();
-  await expect.poll(()=>closed).toBeGreaterThan(beforeLeaving);
-  await page.goto('/#michaels');
-  await expect.poll(()=>visits).toBe(4);
-  await expect(page.locator('#michaels-weekly-summary')).toHaveText('0 orders completed');
-  await expect(page.locator('#michaels-weekly-dates')).toHaveCount(0);
-});
 test('fresh panel hides empty counters and uses the first-generation action', async ({page},info) => {
-  await page.goto('/#michaels');
+  await enterMichaels(page);
   await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
   await expect(page.locator('#michaels-weekly-summary')).toBeHidden();
   await expect(page.locator('#michaels-weekly-progress')).toBeHidden();
@@ -291,14 +264,15 @@ test('fresh panel hides empty counters and uses the first-generation action', as
 test('failed initial connection does not claim a batch was discarded and can retry',async({page})=>{
   let connections=0;
   await page.route('**/michaels/temporary/start', route => ++connections===1 ? route.fulfill({status:503,json:{detail:'Storage unavailable'}}) : route.fulfill({json:{visit_id:'retry-visit'}}));
-  await page.goto('/#michaels');
-  await expect(page.locator('#michaels-weekly-status')).toContainText('Could not start the batch');
+  await enterMichaels(page);
+  await expect(page.locator('#michaels-weekly-status')).toContainText('Could not change batches');
   await expect(page.locator('#michaels-weekly-status')).not.toContainText('discarded');
   await expect(page.locator('#michaels-new-batch')).toHaveText('Try again');
   await expect(page.locator('#michaels-weekly-total')).toBeEnabled();
   await page.locator('#michaels-weekly-total').fill('123');
   await expect(page.locator('#btn-generate')).toBeDisabled();
   await page.locator('#michaels-new-batch').click();
+  await page.locator('#michaels-batch-fresh').click();
   await expect(page.locator('#michaels-weekly-status')).toBeHidden();
   await expect(page.locator('#michaels-weekly-total')).toHaveValue('123');
 });
@@ -325,7 +299,7 @@ test('XML needed compares the editable batch total with unique XML orders',async
       rows:[{status:'XML match needed',tracking:'UNKNOWN',source:'labels.pdf',note:'Review match'},
             {status:'XML needed',xml_total_gap:true,details:'12 orders',source:'Not supplied',note:'12 more unique orders are needed in XML'}]}
   }}):route.fallback());
-  await page.goto('/#michaels');
+  await enterMichaels(page);
   const count=page.locator('#match-summary .match-pill').filter({has:page.getByText('XML needed',{exact:true})}).locator('span');
   await expect(count).toHaveText('12');
   await expect(page.locator('#match-table-body')).toContainText('12 more unique orders');
@@ -341,7 +315,7 @@ test('XML needed compares the editable batch total with unique XML orders',async
 
 test('XML and PDF inputs share a desktop row with the batch total visible below',async({page},info)=>{
   await page.setViewportSize({width:1366,height:900});
-  await page.goto('/#michaels');
+  await enterMichaels(page);
   await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
   const xml=await page.locator('.upload-grid > .step-block').first().boundingBox();
   const pdf=await page.locator('#pdf-step-block').boundingBox();

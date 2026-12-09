@@ -11,9 +11,10 @@ function reportState(){return {total:20,completed:3,has_xml:true,has_pdf:true,ru
   {order_number:1,status:'Matched',tracking:'TRACK1',details:'40001 / 200 / 00001',source:'other.pdf · page 2',note:'Saved'}]}};}
 
 async function openReport(page,state){
+ await page.route('**/michaels/temporary',route=>route.fulfill({json:{batches:[]}}));
  await page.route('**/michaels/temporary/start',route=>route.fulfill({json:{visit_id:'report-view'}}));
  await page.route(/\/michaels\/temporary\/(?!start(?:\?|$))[^/]+$/,route=>route.request().method()==='GET'?route.fulfill({json:state}):route.fulfill({json:{closed:true}}));
- await page.goto('/#michaels');
+ await page.goto('/#michaels');await page.locator('#michaels-batch-fresh').click();
  await expect(page.locator('#michaels-report-controls')).toBeVisible();
  await expect(page.locator('#match-table-body tr')).toHaveCount(6);
 }
@@ -75,7 +76,7 @@ test('report controls fit mobile and reset when leaving Michaels',async({page},i
  await page.locator('.kit-choice-btn').filter({hasText:'KeHE'}).click();
  await expect(page.locator('#michaels-report-controls')).toBeHidden();
  await page.locator('#btn-change-kit').click();
- await page.locator('.michaels-choice').click();
+ await page.locator('.michaels-choice').click();await page.locator('#michaels-batch-fresh').click();
  await expect(page.locator('#michaels-report-status')).toHaveValue('');
  await expect(page.locator('#michaels-report-count')).toHaveText('Showing 6 of 6 rows');
 });

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/assets/css/base.css">
   <link rel="stylesheet" href="/assets/css/components.css">
   <link rel="stylesheet" href="/assets/css/generation-progress.css">
+  <link rel="stylesheet" href="/assets/css/michaels-batch-choice.css">
   <link rel="stylesheet" href="/assets/css/app.css">
   <link rel="stylesheet" href="/assets/css/operations.css">
   <link rel="stylesheet" href="/assets/css/document-editor.css">
@@ -182,7 +183,7 @@
           <div class="drop-hint">Upload bulk shipping labels from <strong>ShipStation</strong>. Keep <strong>US and CAN orders in separate PDFs</strong>, named clearly, <strong>Week_XX_US.pdf</strong> and <strong>Week_XX_CAN.pdf</strong> (replace XX with the week number). Each file keeps its own output PDF; multiple outputs are bundled in a ZIP. Named break pages appear only in the combined preview.</div>
         </div>
         <div class="file-list" id="pdf-file-list"></div>
-        <p class="michaels-source-warning">While you stay in Michaels, known files and completed orders are reused. Leaving or reloading discards this temporary batch.</p>
+        <p class="michaels-source-warning">Known files and completed orders are reused. On your next visit, choose Continue or explicitly clear the batch before starting fresh.</p>
       </div>
 
     </div>
@@ -199,7 +200,7 @@
         <strong id="michaels-weekly-summary" hidden>0 orders completed</strong>
         <progress id="michaels-weekly-progress" hidden max="1" value="0" aria-label="Batch completed orders"></progress>
         <span id="michaels-weekly-remaining" hidden>Enter the total orders expected this batch.</span>
-        <p id="michaels-visit-help">Files are reused during this visit. Leaving or reloading clears progress. Download your output before leaving.</p>
+        <p id="michaels-visit-help">Continue reuses saved files and numbering. Starting fresh requires clearing the previous batch; download your output first. Inactive batches expire after one hour.</p>
         <button id="michaels-weekly-download" class="btn-secondary" type="button" hidden>Open current batch output</button>
 <section hidden id="generation-progress-dialog" class="generation-progress-dialog" aria-labelledby="generation-progress-title" aria-describedby="generation-progress-note">
   <div class="generation-progress-kicker">Michaels document processing</div>
@@ -1394,6 +1395,27 @@
 
 
 <script src="/assets/js/generation-progress.js"></script>
+<dialog id="michaels-batch-choice" class="michaels-batch-choice" aria-labelledby="michaels-batch-choice-title" aria-describedby="michaels-batch-choice-note">
+  <span class="michaels-batch-eyebrow">Michaels documents</span>
+  <h2 id="michaels-batch-choice-title">Continue or start fresh?</h2>
+  <p id="michaels-batch-choice-note">Continue keeps your saved files, completed orders and original numbering.</p>
+  <label id="michaels-batch-select-label" for="michaels-batch-select" hidden>Saved batch</label>
+  <select id="michaels-batch-select" hidden></select>
+  <div id="michaels-batch-choice-summary" class="michaels-batch-choice-summary"></div>
+  <a id="michaels-batch-choice-download" class="btn-secondary" download hidden>Download existing output first</a>
+  <div id="michaels-batch-clear-warning" class="michaels-batch-clear-warning" hidden>
+    <strong>Clearing permanently removes the previous batch.</strong>
+    <p>Its uploaded files, progress and generated output will be gone. Download everything you need first. A fresh batch starts numbering at 1; other tabs using the cleared batch will stop.</p>
+    <label><input id="michaels-batch-clear-confirm" type="checkbox"> I have downloaded what I need and understand that clearing cannot be undone.</label>
+  </div>
+  <p id="michaels-batch-choice-error" role="alert" hidden></p>
+  <div class="michaels-batch-choice-actions">
+    <button id="michaels-batch-continue" class="btn-generate" type="button">Continue existing batch</button>
+    <button id="michaels-batch-fresh" class="btn-secondary" type="button">Start new batch</button>
+  </div>
+  <button id="michaels-batch-choice-cancel" class="michaels-batch-choice-cancel" type="button">Cancel</button>
+  <p class="michaels-batch-choice-retention">Progress expires after one hour of inactivity. Expired files are removed on the next Michaels activity.</p>
+</dialog>
 <script src="/assets/js/michaels-sessions.js"></script>
 <script src="/assets/vendor/pdfjs-3.11.174/pdf.min.js"></script>
   <script type="module" src="/assets/js/modules/api-client.js"></script>

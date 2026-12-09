@@ -1,0 +1,19 @@
+.michaels-batch-choice { box-sizing:border-box; width:min(560px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; margin:auto; padding:28px; border:1px solid var(--border); border-top:4px solid var(--jdi-orange); border-radius:16px; background:var(--surface); color:var(--navy); box-shadow:0 24px 80px #10263833; font:inherit; }
+.michaels-batch-choice::backdrop { background:#10263880; backdrop-filter:blur(3px); }
+.michaels-batch-choice [hidden] { display:none !important; }
+.michaels-batch-eyebrow { color:var(--jdi-orange-dark); font-size:11px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; }
+.michaels-batch-choice h2 { margin:10px 0; font-size:23px; line-height:1.25; }
+.michaels-batch-choice p { font-size:13px; line-height:1.6; }
+.michaels-batch-choice-summary { margin:16px 0; padding:14px 16px; border:1px solid var(--border); border-radius:9px; background:var(--bg); font-size:14px; font-weight:700; }
+.michaels-batch-choice select { width:100%; margin-top:6px; padding:10px; border:1px solid var(--border); border-radius:7px; background:var(--surface); color:inherit; }
+.michaels-batch-clear-warning { margin:18px 0; padding:14px; border:1px solid #f2c7b6; border-radius:9px; background:#fff6f1; color:#7e3526; font-size:13px; }
+.michaels-batch-clear-warning p { margin:7px 0 12px; }
+.michaels-batch-clear-warning label { display:flex; align-items:flex-start; gap:9px; font-size:12px; line-height:1.6; font-weight:600; }
+.michaels-batch-clear-warning input { flex:none; margin-top:4px; accent-color:var(--jdi-orange); }
+.michaels-batch-choice-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:20px; }
+.michaels-batch-choice-actions button { width:100%; min-width:0; min-height:44px; padding:11px; font-size:13px; }
+.michaels-batch-choice-cancel { display:block; margin:14px auto 0; padding:6px 14px; border:0; background:transparent; color:var(--slate); cursor:pointer; font:inherit; font-size:12px; }
+.michaels-batch-choice-retention { margin:16px 0 0; color:var(--slate); font-size:11px !important; }
+#michaels-batch-choice-download { display:block; text-align:center; text-decoration:none; }
+#michaels-batch-choice-error { color:var(--err); }
+@media (max-width:480px) { .michaels-batch-choice { padding:20px; } .michaels-batch-choice-actions { grid-template-columns:1fr; } }
