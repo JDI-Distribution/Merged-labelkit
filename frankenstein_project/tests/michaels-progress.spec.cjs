@@ -106,6 +106,7 @@ test('Michaels inline progress stays visible past fifteen minutes and protects t
   await expect(page.locator('#generation-progress-bar')).toHaveAttribute('value', '93');
   await expect(page.locator('#generation-phase-count')).toHaveText('93 / 100 shipping pages checked');
   await expect(page.locator('#generation-progress-stage')).toContainText('93 saved orders reused; 0 newly generated');
+  await dialog.screenshot({ path: info.outputPath('reused-and-new-progress.png') });
   detail = 'Saving 600 output pages...';
   await expect(page.locator('#generation-step-label')).toHaveText('Step 5 of 6');
   await expect(page.locator('#generation-progress-bar')).not.toHaveAttribute('value');
@@ -114,7 +115,7 @@ test('Michaels inline progress stays visible past fifteen minutes and protects t
   await expect(dialog).toHaveAttribute('data-state', 'complete');
   await expect(page.locator('#generation-progress-stage')).toContainText('93 saved orders reused; 7 newly generated');
   await expect(page.locator('#generation-progress-steps li[data-state="done"]')).toHaveCount(6);
-  await page.screenshot({ path: info.outputPath('files-ready.png') });
+  await dialog.screenshot({ path: info.outputPath('files-ready.png') });
   expect(previewRequests).toBe(0);
   await expect(page.locator('#pdf-preview canvas')).toHaveCount(0);
   expect(await page.evaluate(() => {
