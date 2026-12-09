@@ -340,3 +340,12 @@ test('interrupted shared execution offers Continue and retains the batch',async(
   await expect(page.locator('#btn-generate')).toBeEnabled();
   await expect(page.locator('#michaels-weekly-total')).toHaveValue('500');
 });
+
+test('known-file receipts show all orders reused and zero newly generated', async ({ page }) => {
+  await postJob(page, route => route.fulfill({ json: { result_id: 'known-files', added_files: 0, reused_result: true, detail: 'Known files are already included. Reusing saved results.' } }));
+  await page.route('**/results/known-files/status', route => route.fulfill({ json: { status: 'complete', output_filename: 'saved.pdf', media_type: 'application/pdf', report: { summary: { matched_pages: 100, output_pages: 379, output_files: 1, reused_packing_lists: 93, new_packing_lists: 7 }, rows: [] } } }));
+  await page.route('**/results/known-files/file', route => route.fulfill({ contentType: 'application/pdf', body: fixturePdf() }));
+  await upload(page);
+  await expect(page.locator('#generation-progress-title')).toHaveText('Your files are ready');
+  await expect(page.locator('#generation-progress-stage')).toContainText('100 saved orders reused; 0 newly generated.');
+});

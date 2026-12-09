@@ -214,6 +214,8 @@ def test_http_partial_continue_rehydrates_on_other_instance_and_closes(tmp_path)
         assert client.get(url).json()['completed']==2
         before=len(platform.folders)
         duplicate,state=submit([('pdf_files',('same.pdf',shipping(2),'application/pdf'))])
+        assert state['report']['summary']['new_packing_lists']==0
+        assert state['report']['summary']['reused_packing_lists']==2
         assert client.get(url).json()['completed']==2
         assert state['status']=='complete'
         assert len(platform.folders)==before

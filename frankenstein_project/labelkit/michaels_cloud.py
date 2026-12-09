@@ -480,6 +480,10 @@ def remote_result(repository, result_id, owner, cache_root):
             result = remote_result(repository, index['alias'], owner, cache_root)
             if result and index.get('detail'):
                 result['detail'] = index['detail']
+            if result and result.get('report'):
+                result['report'] = copy.deepcopy(result['report'])
+                summary = result['report'].setdefault('summary', {})
+                summary.update(reused_packing_lists=summary.get('matched_pages', 0), new_packing_lists=0)
             return result
         _, head = repository.read(index['visit'], owner)
     except HTTPException as exc:

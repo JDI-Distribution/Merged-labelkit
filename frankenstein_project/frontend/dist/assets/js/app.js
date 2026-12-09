@@ -3764,8 +3764,8 @@
           outputPages: Number(resultSummary?.output_pages || currentReport?.summary?.output_pages || 0),
           fileCount: Number(resultSummary?.separate_output_files || resultSummary?.output_files || 0),
           pendingPages: Number(resultSummary?.pending_pages || 0),
-          reusedOrders: resultSummary?.reused_packing_lists,
-          newOrders: resultSummary?.new_packing_lists,
+          reusedOrders: window.LabelKitMichaelsSessions.receipt() ? resultSummary?.matched_pages : resultSummary?.reused_packing_lists,
+          newOrders: window.LabelKitMichaelsSessions.receipt() ? 0 : resultSummary?.new_packing_lists,
           onDownload: () => document.getElementById('btn-download').click(),
           onPreview: async () => {
             try {
