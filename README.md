@@ -125,7 +125,15 @@ access. Existing application role checks and per-batch owner checks still apply.
 The Docker image enables the endpoint with `MICHAELS_TEMPORARY_BATCHES=1`.
 
 Workers publish completed OCR, numbering and output checkpoints using a
-conditional revision update (verified against Development ZCQL). A renewable execution lease is refreshed every
+conditional revision update. Progress messages use small metadata updates,
+coalesced to the browser's two-second polling cadence, instead of uploading a
+full file/SQLite checkpoint for each message. Actual OCR, bundle, numbering and
+terminal saves still publish recovery checkpoints immediately. The progress
+panel and finished output distinguish saved orders reused from newly generated
+orders; assembling the whole-batch download includes both.
+
+The worker lease uses a conditional revision update (verified against
+Development ZCQL). A renewable execution lease is refreshed every
 10 seconds. A worker that stops renewing can be replaced after 120 seconds;
 this is a recovery lock, not a job-duration limit. Continue rehydrates the
 shared ledger, reuses completed work and retries unfinished work. Older workers

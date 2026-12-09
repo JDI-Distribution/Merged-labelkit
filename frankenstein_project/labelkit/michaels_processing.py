@@ -29,7 +29,8 @@ def launch(store, run, lock):
             run.update(status="error", detail="Two document jobs are already running. Wait for one to finish, then continue this batch.")
             store.save_run(run)
             raise HTTPException(429, run["detail"])
-        RESULT_JOBS[run["result_id"]] = {**run, "durable_save": store.save_run}
+        RESULT_JOBS[run["result_id"]] = {**run, "durable_save": store.save_run,
+                                      "progress_save": getattr(store, 'save_progress', store.save_run)}
     def execute():
         try:
             for path, expected_hash in run["input_hashes"].items():

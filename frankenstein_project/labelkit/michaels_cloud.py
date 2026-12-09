@@ -321,6 +321,24 @@ class SharedSessionStore(SessionStore):
         super().save_run(value)
         self.checkpoint(terminal_run=value)
 
+    def save_progress(self, value):
+        # Progress is metadata, not new recoverable work. Keep the local run
+        # current and publish at the browser's two-second polling cadence;
+        # OCR, bundle, ledger and terminal saves still checkpoint immediately.
+        super().save_run(value)
+        with self.guard:
+            if self.failure:
+                raise self.failure
+            now = time.monotonic()
+            if now - getattr(self, '_progress_saved_at', float('-inf')) < 2:
+                return
+            def publish(head):
+                if (head.get('lease') or {}).get('token') != self.token:
+                    raise LeaseLost('Execution ownership changed; the newer checkpoint was preserved.')
+                return dict(head, progress=dict(result_id=value['result_id'], detail=value['detail']))
+            self.head = self.repository.mutate(self.visit_id, self.owner, publish)
+            self._progress_saved_at = now
+
     def checkpoint(self, terminal_run=None):
         if not self.token:
             return
@@ -359,6 +377,7 @@ class SharedSessionStore(SessionStore):
                                 and terminal_run['status'] in {'complete','partial','needs_matching','error'})
                 return dict(head, snapshot=file_id, root=self.root.as_posix(),
                             summary={key:public.get(key) for key in ('total','completed','has_xml','has_pdf','saved_result_id')},
+                            progress=None if terminal else head.get('progress'),
                             lease=None if terminal else dict(token=self.token, until=time.time()+LEASE_SECONDS))
             previous_snapshot = self.head.get('snapshot')
             self.head = self.repository.mutate(self.visit_id, self.owner, publish)
@@ -475,6 +494,9 @@ def remote_result(repository, result_id, owner, cache_root):
                       detail=index.get('detail','Saving uploaded files and restoring batch checkpoints…'))
     if index.get('status') == 'error':
         job.update(status='error', detail=index['detail'])
+    progress = head.get('progress') or {}
+    if job['status'] == 'processing' and progress.get('result_id') == result_id:
+        job['detail'] = progress['detail']
     if job['status'] == 'processing' and not lease_active(head):
         job.update(status='interrupted', detail='Execution stopped. Continue batch will reuse saved progress; completed orders keep their numbers.')
     target = cache_root / uuid.uuid4().hex

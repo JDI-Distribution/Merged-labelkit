@@ -60,7 +60,7 @@ test('Michaels inline progress stays visible past fifteen minutes and protects t
     return route.fulfill({ json: { result_id: 'progress-fixture', detail: 'Reading XML cartons...' } });
   });
   await page.route('**/results/progress-fixture/status', route => route.fulfill({ json: complete
-    ? { status: 'complete', output_filename: 'michaels-fixture.pdf', media_type: 'application/pdf', report: { summary: { output_pages: 1, separate_output_files: 1 }, rows: [] } }
+    ? { status: 'complete', output_filename: 'michaels-fixture.pdf', media_type: 'application/pdf', report: { summary: { output_pages: 1, separate_output_files: 1, reused_packing_lists: 93, new_packing_lists: 7 }, rows: [] } }
     : { status: 'processing', detail } }));
   await page.route('**/results/progress-fixture/file', route => route.fulfill({ contentType: 'application/pdf', body: fixturePdf() }));
   await page.route('**/results/progress-fixture/preview', route => { previewRequests++; return route.fulfill({ contentType: 'application/pdf', body: fixturePdf() }); });
@@ -101,16 +101,18 @@ test('Michaels inline progress stays visible past fifteen minutes and protects t
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await dialog.evaluate(node => node.getBoundingClientRect().width <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('mobile-progress.png') });
-  detail = 'Rendering page 10 of 200 — 9 matched so far...';
+  detail = 'Assembling documents: 93 of 100 shipping pages checked — 93 saved orders reused; 0 newly generated. Generating new order for shipping page 94.';
   await expect(page.locator('#generation-step-label')).toHaveText('Step 4 of 6');
-  await expect(page.locator('#generation-progress-bar')).toHaveAttribute('value', '9');
-  await expect(page.locator('#generation-phase-count')).toHaveText('9 / 200 pages built');
+  await expect(page.locator('#generation-progress-bar')).toHaveAttribute('value', '93');
+  await expect(page.locator('#generation-phase-count')).toHaveText('93 / 100 shipping pages checked');
+  await expect(page.locator('#generation-progress-stage')).toContainText('93 saved orders reused; 0 newly generated');
   detail = 'Saving 600 output pages...';
   await expect(page.locator('#generation-step-label')).toHaveText('Step 5 of 6');
   await expect(page.locator('#generation-progress-bar')).not.toHaveAttribute('value');
   complete = true;
   await expect(page.locator('#generation-progress-title')).toHaveText('Your files are ready');
   await expect(dialog).toHaveAttribute('data-state', 'complete');
+  await expect(page.locator('#generation-progress-stage')).toContainText('93 saved orders reused; 7 newly generated');
   await expect(page.locator('#generation-progress-steps li[data-state="done"]')).toHaveCount(6);
   await page.screenshot({ path: info.outputPath('files-ready.png') });
   expect(previewRequests).toBe(0);

@@ -99,8 +99,10 @@ def update_result_job(result_id: str, **changes: Any) -> None:
         job = RESULT_JOBS.get(result_id)
         if job is not None:
             job.update(changes)
-            if job.get("durable_save"):
-                job["durable_save"](job)
+            save = job.get("progress_save") if set(changes) == {"detail"} else None
+            save = save or job.get("durable_save")
+            if save:
+                save(job)
     _prune_old_results()
 
 

@@ -16,6 +16,10 @@ test('phase counters use completed OCR pages and exclude the rendering page stil
   assert.equal(parse('Scanning labels: 21 of 200 pages OCR\'d...').completed, 21);
   assert.equal(parse('Scanning labels: 21 of 200 pages OCR\'d...').total, 200);
   assert.equal(parse('Rendering page 10 of 200 — 9 matched so far...').completed, 9);
+  const assembly = parse('Assembling documents: 93 of 100 shipping pages checked — 93 saved orders reused; 0 newly generated.');
+  assert.equal(assembly.completed, 93);
+  assert.equal(assembly.total, 100);
+  assert.equal(assembly.unit, 'shipping pages checked');
   assert.equal(parse('Reading XML file 1 of 2...').step, 1);
   assert.equal(parse('Preparing 200 shipping-label pages against 300 XML cartons...').step, 2);
   assert.equal(parse('Saving 600 output pages...').step, 4);

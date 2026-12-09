@@ -5,7 +5,7 @@
   let timer = null;
   let route = '';
   let step = 0;
-  const steps = ['Upload files', 'Read source files', 'Scan shipping labels', 'Build matched documents', 'Save and package PDFs', 'Receive finished files'];
+  const steps = ['Upload files', 'Read source files', 'Scan shipping labels', 'Reuse saved orders and build new ones', 'Save and package PDFs', 'Receive finished files'];
   const element = id => document.getElementById(id);
 
   // Counts describe the current phase, never an estimated percentage of total run time.
@@ -14,6 +14,9 @@
     let match;
     if (/Generation complete\. Downloading/i.test(text)) return { step: 5 };
     if (/Saving \d+ output pages|Preparing downloads and preview/i.test(text)) return { step: 4 };
+    if ((match = text.match(/Assembling documents: (\d+) of (\d+) shipping pages checked/i))) {
+      return { step: 3, completed: Number(match[1]), total: Number(match[2]), unit: 'shipping pages checked' };
+    }
     if ((match = text.match(/Rendering page (\d+) of (\d+)/i))) {
       return { step: 3, completed: Number(match[1]) - 1, total: Number(match[2]), unit: 'pages built' };
     }
@@ -125,7 +128,7 @@
     tick();
   }
 
-  function finish({ downloadLabel, onDownload, onPreview, outputPages, fileCount, pendingPages = 0, message = '' }) {
+  function finish({ downloadLabel, onDownload, onPreview, outputPages, fileCount, pendingPages = 0, reusedOrders, newOrders, message = '' }) {
     active = false;
     stopTimer();
     const dialog = element('generation-progress-dialog');
@@ -136,6 +139,9 @@
     element('generation-progress-stage').textContent = message || (outputPages > 0
       ? `${outputPages.toLocaleString()} output page${outputPages === 1 ? '' : 's'}${fileCount > 0 ? ' across ' + fileCount.toLocaleString() + ' file' + (fileCount === 1 ? '' : 's') : ''} ${outputPages === 1 ? 'is' : 'are'} ready.`
       : 'Generation and download preparation completed.');
+    if (Number.isFinite(reusedOrders) && Number.isFinite(newOrders)) {
+      element('generation-progress-stage').textContent += ` ${reusedOrders.toLocaleString()} saved orders reused; ${newOrders.toLocaleString()} newly generated.`;
+    }
     renderStep(null, true);
     if (pendingPages) {
       dialog.dataset.state = 'partial';

@@ -97,6 +97,8 @@ class MichaelsSessionsTests(unittest.TestCase):
             report = render(state, source, [pack(1), pack(2)], output, fail_ocr=True)
             self.assertEqual(0, report['summary']['pending_pages'])
             self.assertEqual(1, state.reused)
+            self.assertEqual(1, report['summary']['reused_packing_lists'])
+            self.assertEqual(1, report['summary']['new_packing_lists'])
             state.complete(output)
             self.assertEqual(2, store.get(session['id'])['completed'])
             with fitz.open(output) as doc:

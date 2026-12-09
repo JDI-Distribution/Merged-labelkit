@@ -264,6 +264,13 @@ def _render_shipping_label_first_with_output(
         for index, pack in enumerate(all_packs)
     }
     order_index = 0
+    reused_orders = 0
+    new_orders = 0
+
+    def build_progress(checked, action=''):
+        if progress_callback:
+            progress_callback(f'Assembling documents: {checked} of {total} shipping pages checked — '
+                              f'{reused_orders} saved orders reused; {new_orders} newly generated. {action}'.strip())
 
     for page_idx, tracking, po, store in ocr_results:
         # ── Match to XML pack ─────────────────────────────────────────────
@@ -285,12 +292,7 @@ def _render_shipping_label_first_with_output(
         page_data = PageOcrData(page_idx=page_idx, tracking=tracking, po=po, store=store)
 
         # ── Progress callback ─────────────────────────────────────────────
-        if progress_callback:
-            matched_so_far = len(matched_page_by_sscc)
-            progress_callback(
-                f"Rendering page {page_idx + 1} of {total} — "
-                f"{matched_so_far} matched so far…"
-            )
+        build_progress(page_idx)
 
         if pack and pack.sscc in matched_page_by_sscc:
             first_page = matched_page_by_sscc[pack.sscc]
@@ -338,9 +340,11 @@ def _render_shipping_label_first_with_output(
         saved_bundle = execution_state.bundle(pack) if execution_state else None
         if saved_bundle:
             _insert_pdf_bytes(out_doc, saved_bundle)
+            reused_orders += 1
             bundle_ranges.append({"label_page": page_idx + 1, "rank": execution_state.number(pack),
                                   "from_page": bundle_start, "to_page": out_doc.page_count - 1})
             continue
+        build_progress(page_idx, f'Generating new order for shipping page {page_idx + 1}.')
         ship_bytes = _shipping_page_to_bytes(fitz_doc, page_idx)
         _insert_pdf_bytes(out_doc, ship_bytes, from_page=0, to_page=0)
 
@@ -363,9 +367,11 @@ def _render_shipping_label_first_with_output(
             with fitz.open() as bundle_doc:
                 bundle_doc.insert_pdf(out_doc, from_page=bundle_start, to_page=out_doc.page_count - 1)
                 execution_state.save_bundle(pack, bundle_doc.tobytes(garbage=4, deflate=True))
+        new_orders += 1
         bundle_ranges.append({"label_page": page_idx + 1, "rank": render_order_index,
                               "from_page": bundle_start, "to_page": out_doc.page_count - 1})
 
+    build_progress(total)
     unused_packs = []
     seen_unused_ssccs: set[str] = set()
     for pack in all_packs:
@@ -407,6 +413,8 @@ def _render_shipping_label_first_with_output(
         )
 
     report["summary"]["pending_pages"] = len(unmatched_pages)
+    report['summary']['reused_packing_lists'] = reused_orders
+    report['summary']['new_packing_lists'] = new_orders
     report["summary"]["partial_output"] = bool(unmatched_pages)
     if execution_state and execution_state.run.get('weekly'):
         report['summary']['reused_source_pages'] = len(execution_state.duplicate_pages)

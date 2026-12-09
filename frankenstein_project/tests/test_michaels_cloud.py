@@ -84,6 +84,32 @@ def test_claims_fence_replaced_worker_and_preserve_new_owner(tmp_path):
     with pytest.raises(HTTPException):repo.read(key,'other-owner')
 
 
+def test_progress_publishes_metadata_without_file_checkpoints_and_fences_old_worker(tmp_path):
+    from labelkit.michaels_weekly import configure_week, source_inputs
+    platform=FakePlatform(); repo=CloudRepository(platform); key=repo.create('owner')
+    token,head=repo.claim(key,'owner')
+    store=SharedSessionStore(repo,key,'owner',tmp_path/'worker',head,token)
+    try:
+        session=configure_week(store,'owner','current',100)
+        store.pending_result_id=uuid.uuid4().hex
+        repo.insert(store.pending_result_id,'owner',dict(kind='result',visit=key),parent=key)
+        run=store.create_run(session,dict(**source_inputs(store,None),group_by_pdf=True,weekly=True),continuation=True)
+        snapshot=repo.read(key,'owner')[1]['snapshot']
+        with patch.object(store,'checkpoint',wraps=store.checkpoint) as checkpoint, patch.object(platform,'put_object',wraps=platform.put_object) as upload, patch('labelkit.michaels_cloud.time.monotonic',side_effect=[0,1,2,4]):
+            for detail in ('Checking saved orders','Skipped intermediate update','93 saved orders reused; 7 newly generated'):
+                store.save_progress(dict(run,detail=detail))
+            assert checkpoint.call_count==0 and upload.call_count==0
+            assert repo.read(key,'owner')[1]['snapshot']==snapshot
+            job=remote_result(repo,run['result_id'],'owner',tmp_path/'downloads')
+            assert job['detail']=='93 saved orders reused; 7 newly generated'
+            repo.mutate(key,'owner',lambda h:dict(h,lease=dict(token=token,until=0)))
+            newer,_=repo.claim(key,'owner')
+            with pytest.raises(LeaseLost):store.save_progress(dict(run,detail='stale progress'))
+            assert repo.read(key,'owner')[1]['lease']['token']==newer
+    finally:
+        store.finish()
+
+
 def test_inactive_cleanup_removes_only_expired_batches():
     platform=FakePlatform(); repo=CloudRepository(platform)
     expired,active=repo.create('owner'),repo.create('owner')
@@ -169,12 +195,16 @@ def test_http_partial_continue_rehydrates_on_other_instance_and_closes(tmp_path)
                 time.sleep(.05)
         first,state=submit([('xml_files',('orders.xml',xml_fixture((1,2,3)),'application/xml')),('pdf_files',('Week_49_US.pdf',shipping(1),'application/pdf'))])
         assert state['status']=='complete'
+        assert state['report']['summary']['new_packing_lists']==1
+        assert state['report']['summary']['reused_packing_lists']==0
         assert client.get(url).json()['completed']==1
         with fitz.open(stream=client.get('/results/'+first+'/file').content,filetype='pdf') as doc:
             assert '1 of 3' in doc[2].get_text()
         # Every next cloud request reads the shared checkpoint instead of VISITS.
         temporary.VISITS.clear()
         second,state=submit([('pdf_files',('Week_49_CAN.pdf',shipping(2),'application/pdf'))])
+        assert state['report']['summary']['new_packing_lists']==1
+        assert state['report']['summary']['reused_packing_lists']==1
         import zipfile
         with zipfile.ZipFile(io.BytesIO(client.get('/results/'+second+'/file').content)) as archive:
             assert len(archive.namelist())==2
