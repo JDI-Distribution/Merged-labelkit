@@ -492,14 +492,13 @@ docker build --pull --platform linux/amd64 `
   --build-arg APP_VERSION=$release `
   --build-arg GIT_SHA=$gitSha `
   -t "merged-labelkit:$release" `
-  -t merged-labelkit:latest `
   .
 ```
 
 Run the exact image locally:
 
 ```powershell
-docker run --rm -p 9000:9000 --name merged-labelkit-local merged-labelkit:latest
+docker run --rm -p 9000:9000 --name merged-labelkit-local "merged-labelkit:$release"
 ```
 
 In another terminal, run `Invoke-RestMethod http://127.0.0.1:9000/health`. The reported `version` and `git_sha` must match the intended release.
@@ -516,7 +515,7 @@ catalyst project:use 27327000000040032
 catalyst project:list
 catalyst deploy appsail `
   --name merged-labelkit `
-  --source docker://merged-labelkit:latest `
+  --source "docker://merged-labelkit:$release" `
   --port 9000
 ```
 
@@ -528,12 +527,12 @@ Use this order so Git, Docker, and Catalyst describe the same source:
 
 1. Commit the complete source being released.
 2. Run Python, JavaScript, browser, and deployment checks.
-3. Build the dated image and `latest` from that commit.
+3. Build the dated image from that commit; keep `latest` as the verified rollback until acceptance.
 4. Run and verify the image locally.
 5. Push the commit and release tag to GitHub.
-6. Deploy the exact tested `latest` image to Catalyst Development.
+6. Deploy the exact tested dated image to Catalyst Development. This does not deploy Production.
 7. Run cloud health and authenticated workflow checks.
-8. Retain `latest`, the new dated release, and one known-good rollback image.
+8. After acceptance, tag the accepted image as `latest`; retain the dated release and one known-good rollback image.
 
 ## Reference-data schema migrations
 

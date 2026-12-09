@@ -218,9 +218,17 @@ def choices(request: Request):
 def same_origin(origin, connection):
     from urllib.parse import urlsplit
     value = urlsplit(origin)
-    # AppSail terminates TLS before forwarding to the container. Compare the
-    # public host/port, rather than rejecting HTTPS over an internal HTTP hop.
-    return value.scheme in {'http','https'} and value.netloc.lower() == connection.headers.get('host','').lower()
+    host = connection.headers.get('host', '')
+    if cloud_enabled():
+        # AppSail's documented Host includes the container port. Browser origins
+        # use the public HTTPS endpoint, so discard only that internal port.
+        forwarded = urlsplit('//' + host)
+        try:
+            return (value.scheme == 'https' and value.port in (None, 443)
+                    and bool(value.hostname) and value.hostname == forwarded.hostname)
+        except ValueError:
+            return False
+    return value.scheme in {'http','https'} and value.netloc.lower() == host.lower()
 
 
 @router.get('/{visit_id}')

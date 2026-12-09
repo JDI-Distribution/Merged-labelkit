@@ -302,3 +302,17 @@ def test_same_host_https_origin_works_behind_tls_proxy(tmp_path):
         with http_visit(client, '/michaels/temporary/live',headers={'origin':'https://testserver'}) as socket:
             visit=socket.receive_json()['visit_id']
             assert client.get('/michaels/temporary/'+visit).status_code==200
+
+
+def test_catalyst_origin_ignores_container_port_only():
+    from types import SimpleNamespace
+    request = SimpleNamespace(headers={'host': 'mergedlabelkit.development.catalystappsail.com:9000'})
+    with patch.object(temporary, 'cloud_enabled', return_value=True):
+        assert temporary.same_origin('https://mergedlabelkit.development.catalystappsail.com', request)
+        assert temporary.same_origin('https://mergedlabelkit.development.catalystappsail.com:443', request)
+        assert not temporary.same_origin('https://elsewhere.example', request)
+        assert not temporary.same_origin('https://mergedlabelkit.development.catalystappsail.com:9000', request)
+        assert not temporary.same_origin('http://mergedlabelkit.development.catalystappsail.com', request)
+    with patch.object(temporary, 'cloud_enabled', return_value=False):
+        assert not temporary.same_origin('https://mergedlabelkit.development.catalystappsail.com', request)
+        assert temporary.same_origin('http://mergedlabelkit.development.catalystappsail.com:9000', request)
