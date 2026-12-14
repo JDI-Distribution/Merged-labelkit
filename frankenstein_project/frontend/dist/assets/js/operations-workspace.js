@@ -408,6 +408,7 @@
         <span class="operations-file-type">${output.kind === 'zip' ? 'ZIP' : 'PDF'}</span>
         <div><strong>${escapeHtml(output.name || 'Document.pdf')}</strong><small>${escapeHtml(output.labelType || 'Generated document')} · ${escapeHtml(String(output.pages || 0))} page(s)</small></div>
         <button class="btn-secondary" type="button" onclick="openGeneratedOutput('${jsString(key)}')">${output.kind === 'zip' ? 'Download ZIP' : 'Open PDF'}</button>
+        <button class="btn-secondary" type="button" onclick="workdriveGenerated('${jsString(key)}')">Save to WorkDrive</button>
       </article>`).join('') : '<div class="operations-file-empty">Generate a selected document to see it here.</div>';
   }
 

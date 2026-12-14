@@ -148,8 +148,7 @@ test('autosave keeps edits made during an older request dirty and saves them nex
 test('address value lookups preserve source objects and product separators', () => {
   const ctx = load(['modules/master-data-model.js', 'b2b-workspace.js']);
   const job = { run: {}, product: { description: 'Purple | Sugar' }, directory: { ship_to: 'Contact | Warehouse' } };
-  assert.equal(ctx.b2bJobValue(job, 'ship_to'), 'Contact\nWarehouse');
-  assert.equal(ctx.b2bJobValue(job, 'description'), 'Purple | Sugar');
+  assert.equal(ctx.b2bPreviewValue(job.product, job.directory, {}, 'description'), 'Purple | Sugar');
   assert.equal(job.directory.ship_to, 'Contact | Warehouse');
   assert.equal(ctx.b2bPreviewValue(job.product, job.directory, {}, 'ship_to'), 'Contact\nWarehouse');
 });

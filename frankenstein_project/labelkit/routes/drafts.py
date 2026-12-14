@@ -74,6 +74,8 @@ async def save_kehe_mpl_draft(request: Request, payload: Dict[str, Any]) -> JSON
         name = str(first.get("customer_po_number") or first.get("id") or "Untitled MPL").strip()
 
     old_record = next((record for record in drafts if str(record.get("id")) == draft_id), None)
+    if old_record is None and payload.get("expected_revision") not in (None, "", 0):
+        raise HTTPException(status_code=410, detail="This saved packing list was removed or moved to WorkDrive. Reopen Saved Packing Lists before saving again.")
     if old_record and old_record.get("storage_error"):
         raise HTTPException(status_code=409, detail=old_record["storage_error"])
     current_revision = int((old_record or {}).get("revision") or 0)

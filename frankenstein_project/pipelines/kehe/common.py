@@ -695,10 +695,7 @@ def _draw_mpl_cell(
     stroke_rgb: Tuple[float, float, float] = _MPL_GRID,
     line_width: float = 0.35,
 ) -> None:
-    c.setFillColorRGB(*fill_rgb)
-    c.setStrokeColorRGB(*stroke_rgb)
-    c.setLineWidth(line_width)
-    c.rect(x, y, w, h, fill=1, stroke=1)
+    _draw_rect_with_fill(c, x, y, w, h, fill_rgb, stroke_rgb, line_width)
 
 # Lazy compatibility exports keep historic ``pipelines.kehe.common`` imports working
 # without making this shared module import every document renderer at startup.

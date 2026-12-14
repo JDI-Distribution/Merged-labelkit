@@ -1,4 +1,15 @@
 """Temporary batch lifecycle and actual native OCR through HTTP."""
+import io
+import json
+import os
+import socket
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+import zipfile
+import pymupdf as fitz
+from pipelines.michaels.common import _resolve_tesseract_cmd, _resolve_poppler_bin_dir
 from pathlib import Path
 import time
 import hashlib
@@ -20,13 +31,14 @@ from michaels_fixtures import xml_fixture, shipping
 
 
 @contextmanager
-def http_visit(client, unused_path=None, headers=None):
-    reply=client.post('/michaels/temporary/start',headers=headers)
-    assert reply.status_code==200,reply.text
-    class VisitReply:
-        def receive_json(self):return reply.json()
-    try:yield VisitReply()
-    finally:client.post('/michaels/temporary/'+reply.json()['visit_id']+'/close',data={'confirmed':'true'})
+def http_visit(client, headers=None):
+    reply = client.post('/michaels/temporary/start', headers=headers)
+    assert reply.status_code == 200, reply.text
+    value = reply.json()
+    try:
+        yield value
+    finally:
+        client.post('/michaels/temporary/' + value['visit_id'] + '/close', data={'confirmed': 'true'})
 
 
 def test_atomic_checkpoints_support_concurrent_readers_and_writers():
@@ -53,8 +65,8 @@ def test_atomic_checkpoints_support_concurrent_readers_and_writers():
 def test_partial_output_survives_concurrent_progress_polling(target):
     import pymupdf as fitz
     with TemporaryDirectory() as directory, patch.object(temporary, 'process_root', return_value=Path(directory)):
-        with TestClient(app) as client, http_visit(client, '/michaels/temporary/live') as socket:
-            visit_id = socket.receive_json()['visit_id']
+        with TestClient(app) as client, http_visit(client) as visit:
+            visit_id = visit['visit_id']
             url = '/michaels/temporary/' + visit_id
             with fitz.open() as pdf:
                 with fitz.open(stream=shipping(1), filetype='pdf') as source:
@@ -122,8 +134,8 @@ def test_partial_output_survives_concurrent_progress_polling(target):
 def test_visit_lifecycle_and_native_output():
     with TemporaryDirectory() as directory, patch.object(temporary, 'process_root', return_value=Path(directory)):
         with TestClient(app) as client:
-            with http_visit(client, '/michaels/temporary/live') as socket:
-                visit_id = socket.receive_json()['visit_id']
+            with http_visit(client) as visit:
+                visit_id = visit['visit_id']
                 visit = temporary.VISITS[visit_id]
                 url = '/michaels/temporary/' + visit_id
                 assert client.get(url).json()['completed'] == 0
@@ -157,8 +169,8 @@ def test_visit_lifecycle_and_native_output():
             assert client.get('/results/'+result_id+'/file').status_code == 404
             assert result_id not in RESULT_JOBS
             assert result_id not in temporary.RESULT_VISITS
-            with http_visit(client, '/michaels/temporary/live') as socket:
-                fresh = socket.receive_json()['visit_id']
+            with http_visit(client) as visit:
+                fresh = visit['visit_id']
                 state = client.get('/michaels/temporary/'+fresh).json()
                 assert fresh != visit_id
                 assert (state['completed'],state['total'],state['has_pdf']) == (0,None,False)
@@ -235,8 +247,8 @@ def test_full_batch_printed_counters_continue_and_keep_separate_outputs_and_brea
     import pymupdf as fitz
     from labelkit.michaels_sessions import digest
     with TemporaryDirectory() as directory, patch.object(temporary,'process_root',return_value=Path(directory)):
-        with TestClient(app) as client, http_visit(client, '/michaels/temporary/live') as socket:
-            url='/michaels/temporary/'+socket.receive_json()['visit_id']
+        with TestClient(app) as client, http_visit(client) as visit:
+            url='/michaels/temporary/'+visit['visit_id']
             xml=xml_fixture((1,2,3)); first_shipping=shipping(1)
             def submit(total,files):
                 response=client.post(url,data={'total':str(total)},files=files)
@@ -299,8 +311,8 @@ def test_cloud_feature_switch_keeps_permission_check_first():
 
 def test_same_host_https_origin_works_behind_tls_proxy(tmp_path):
     with patch.object(temporary,'process_root',return_value=tmp_path), TestClient(app) as client:
-        with http_visit(client, '/michaels/temporary/live',headers={'origin':'https://testserver'}) as socket:
-            visit=socket.receive_json()['visit_id']
+        with http_visit(client,headers={'origin':'https://testserver'}) as visit:
+            visit=visit['visit_id']
             assert client.get('/michaels/temporary/'+visit).status_code==200
 
 
@@ -316,3 +328,70 @@ def test_catalyst_origin_ignores_container_port_only():
     with patch.object(temporary, 'cloud_enabled', return_value=False):
         assert not temporary.same_origin('https://mergedlabelkit.development.catalystappsail.com', request)
         assert temporary.same_origin('http://mergedlabelkit.development.catalystappsail.com:9000', request)
+
+
+@pytest.mark.skipif(not (_resolve_tesseract_cmd() and _resolve_poppler_bin_dir()),reason='Requires native OCR')
+def test_native_http_continuation_and_disconnect(tmp_path):
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1',0)); port=listener.getsockname()[1]
+    base=f'http://127.0.0.1:{port}'
+    log=(tmp_path/'server.log').open('wb')
+    process=subprocess.Popen([sys.executable,'-m','uvicorn','server:app','--host','127.0.0.1','--port',str(port)],env=dict(os.environ,LABELKIT_PROFILE='local',MICHAELS_TEMPORARY_BATCHES='1'),stdout=log,stderr=log)
+    def request(path,data=None,content_type='application/json'):
+        value=urllib.request.Request(base+path,data=data,headers={'Content-Type':content_type})
+        with urllib.request.urlopen(value,timeout=15) as response:return response.read()
+    def json_get(path):return json.loads(request(path))
+    @contextmanager
+    def live_visit():
+        value=json.loads(request('/michaels/temporary/start',b''))
+        try:yield value
+        finally:request('/michaels/temporary/'+value['visit_id']+'/close',b'confirmed=true','application/x-www-form-urlencoded')
+    def submit(visit,pdf,name,xml=None):
+        boundary='TemporaryNativeQA';chunks=[f'--{boundary}\r\nContent-Disposition: form-data; name="total"\r\n\r\n3\r\n'.encode()]
+        files=[('pdf_files',name,'application/pdf',pdf)]
+        if xml is not None:files.append(('xml_files','orders.xml','application/xml',xml))
+        for field,filename,kind,data in files:
+            chunks.extend([f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{filename}"\r\nContent-Type: {kind}\r\n\r\n'.encode(),data,b'\r\n'])
+        chunks.append(f'--{boundary}--\r\n'.encode())
+        receipt=json.loads(request('/michaels/temporary/'+visit,b''.join(chunks),'multipart/form-data; boundary='+boundary))
+        deadline=time.monotonic()+30
+        while True:
+            state=json_get('/results/'+receipt['result_id']+'/status')
+            assert state['status']!='error',state
+            if state['status']!='processing':return receipt['result_id']
+            assert time.monotonic()<deadline
+            time.sleep(.05)
+    try:
+        deadline=time.monotonic()+20
+        while True:
+            try:json_get('/health');break
+            except OSError:
+                assert time.monotonic()<deadline,'QA server did not start'
+                time.sleep(.1)
+        with live_visit() as live:
+            visit=live['visit_id']
+            first=submit(visit,shipping(1),'US.pdf',xml_fixture((1,2,3)))
+            second=submit(visit,shipping(2),'CAN.pdf')
+            assert json_get('/michaels/temporary/'+visit)['completed']==2
+            with zipfile.ZipFile(io.BytesIO(request('/results/'+second+'/file'))) as archive:
+                assert len(archive.namelist())==2
+                for number,name in enumerate(archive.namelist(),1):
+                    with fitz.open(stream=archive.read(name),filetype='pdf') as pdf:
+                        assert f'{number} of 3' in pdf[2].get_text()
+            with fitz.open(stream=request('/results/'+second+'/preview'),filetype='pdf') as pdf:
+                assert pdf.page_count==7
+                assert 'US.pdf' in pdf[3].get_text() and 'CAN.pdf' in pdf[3].get_text()
+        deadline=time.monotonic()+5
+        while True:
+            try:request('/michaels/temporary/'+visit)
+            except urllib.error.HTTPError as exc:
+                assert exc.code==410;break
+            assert time.monotonic()<deadline
+            time.sleep(.05)
+        for result in (first,second):
+            with pytest.raises(urllib.error.HTTPError) as caught:request('/results/'+result+'/status')
+            assert caught.value.code==404
+    finally:
+        if os.name=='nt':subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],capture_output=True)
+        else:process.terminate()
+        process.wait(timeout=10);log.close()

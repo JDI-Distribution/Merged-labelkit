@@ -6,6 +6,7 @@ __pycache__/
 *.pyw
 *.pyz
 .pytest_cache/
+.ruff_cache/
 .coverage
 coverage.xml
 htmlcov/

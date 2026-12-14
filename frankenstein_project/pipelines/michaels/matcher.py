@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
-from .common import MatchAuditRow, Pack, PageOcrData, _normalise_tracking
+from .common import Pack, PageOcrData, _normalise_tracking
 def build_pack_indexes(
     packs: List[Pack],
 ) -> Tuple[

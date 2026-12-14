@@ -36,6 +36,7 @@ frankenstein_project/frontend/dist/assets/local-preview.json
 
 WORK_STATUS.md
 .pytest_cache/
+.ruff_cache/
 test-results/
 
 frankenstein_project/requirements-dev.txt

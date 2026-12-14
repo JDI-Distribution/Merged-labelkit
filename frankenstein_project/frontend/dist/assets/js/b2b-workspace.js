@@ -2024,15 +2024,6 @@
     };
   }
 
-  function b2bJobValue(payload, field) {
-    const edits = b2bPreviewEdits(payload.run);
-    if (Object.hasOwn(edits, field)) return edits[field];
-    for (const source of [payload.run || {}, payload.product || {}, payload.directory || {}]) {
-      const value = source[field];
-      if (String(value ?? '').trim()) return window.LabelKitMasterData.addressValue(field, value);
-    }
-    return '';
-  }
 
   function getB2BValidationWarnings() {
     const payload = buildB2BPayload();
@@ -2271,19 +2262,4 @@
     } finally {
       if (button) button.disabled = false;
     }
-  }
-
-  async function downloadB2BLabels() {
-    if (!b2bPreviewUrl && !(await generateB2BPreview(false))) return;
-    const link = document.createElement('a');
-    link.href = b2bPreviewUrl;
-    link.download = document.getElementById('btn-download')?.download || `${(b2bSelectedTemplateId || 'b2b_case_pack').toLowerCase()}.pdf`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  }
-
-  async function printB2BLabels() {
-    if (!b2bPreviewUrl && !(await generateB2BPreview(false))) return;
-    printActivePreview();
   }

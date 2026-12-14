@@ -743,6 +743,7 @@
     const versions = document.getElementById('btn-mpl-versions');
     const saveState = document.getElementById('mpl-save-state');
     const isMplEditor = type === 'masterPackingList';
+    document.getElementById('btn-workdrive-editor')?.classList.toggle('hidden', !type);
     if (nameWrap) nameWrap.classList.toggle('hidden', !isMplEditor);
     if (isMplEditor && nameInput && activeKeheDocumentDraft && !String(nameInput.value || '').trim()) {
       nameInput.value = defaultMplDraftName(activeKeheDocumentDraft);
@@ -1520,13 +1521,7 @@
     });
   }
 
-  function dcDirectoryDisplayName(row, index) {
-    const label = [
-      row.dc ? `DC ${row.dc}` : '',
-      row.name || ''
-    ].filter(Boolean).join(' - ');
-    return label || firstLine(row.delivery_address) || firstLine(row.billing_address) || `DC Row ${index + 1}`;
-  }
+
 
   function manualMplAddressOptions(field) {
     const key = field === 'supplier_info'
@@ -1536,11 +1531,7 @@
     return uniqueManualOptions(getActiveDcDirectoryRows().map(row => row[key]));
   }
 
-  function manualMplSelectedAddressIndex(field, value) {
-    const cleanValue = String(value || '').trim();
-    if (!cleanValue) return -1;
-    return manualMplAddressOptions(field).findIndex(option => option === cleanValue);
-  }
+
 
   function blankManualMplItem(line = 1, palletId = '') {
     return {
@@ -2015,14 +2006,13 @@
     }
   }
 
-  function openSavedMplModal() {
-    navigateToRoute(selectedKit === 'operations' ? 'operations/saved' : 'mpl/saved');
-  }
+
 
   function renderSavedMplList() {
     const body = document.getElementById('saved-mpl-body');
     if (!body) return;
     const canDelete = hasPermission('delete_mpl');
+    document.getElementById('workdrive-move-selected')?.classList.toggle('hidden', !canDelete);
     const search = String(document.getElementById('saved-mpl-search')?.value || '').trim().toLowerCase();
     const status = String(document.getElementById('saved-mpl-status-filter')?.value || '').trim().toUpperCase();
     const creator = String(document.getElementById('saved-mpl-created-by-filter')?.value || '').trim().toLowerCase();
@@ -2037,6 +2027,7 @@
         && (!date || createdDate === date);
     });
     const count = document.getElementById('saved-mpl-filter-count');
+    window.workdriveSetVisible?.(filtered.filter(draft => !draft.storage_error).map(draft => draft.id));
     if (count) count.textContent = `${filtered.length} of ${savedMplDrafts.length}`;
     if (!savedMplDrafts.length) {
       body.innerHTML = '<tr><td class="empty-row" colspan="6">No saved MPL drafts yet. Create an MPL, then use Save &amp; Generate PDF in the editor.</td></tr>';
@@ -2048,19 +2039,17 @@
     }
     body.innerHTML = filtered.map(draft => `
       <tr>
-        <td><strong class="saved-mpl-primary">${escapeHtml(draft.name || 'Untitled MPL')}</strong><span class="saved-mpl-secondary">PO ${escapeHtml(draft.customer_po_number || '—')}</span>${/^copy of\s/i.test(String(draft.name || '')) ? '<span class="status-tag needs-review">Copy</span>' : ''}</td>
+        <td><label><input type="checkbox" aria-label="Select ${escapeHtml(draft.name || 'packing list')}" ${draft.storage_error ? 'disabled' : ''} ${window.workdriveIsSelected?.(draft.id) ? 'checked' : ''} onchange="workdriveToggle('${jsString(draft.id)}', this.checked)"> <strong class="saved-mpl-primary">${escapeHtml(draft.name || 'Untitled MPL')}</strong></label><span class="saved-mpl-secondary">PO ${escapeHtml(draft.customer_po_number || '—')}</span>${/^copy of\s/i.test(String(draft.name || '')) ? '<span class="status-tag needs-review">Copy</span>' : ''}</td>
         <td><strong class="saved-mpl-primary">${escapeHtml(draft.customer_code || '—')}</strong><span class="saved-mpl-secondary">Order ${escapeHtml(draft.order_number || '—')}</span></td>
         <td class="saved-mpl-ship-to">${escapeHtml(draft.ship_to || '—')}</td>
         <td><strong class="saved-mpl-primary">${escapeHtml(draft.total_pallets || '—')} pallets</strong><span class="saved-mpl-secondary">${escapeHtml(draft.item_count || '0')} items</span></td>
         <td><span class="status-tag ${String(draft.status || 'DRAFT').toUpperCase() === 'APPROVED' ? 'success' : 'needs-review'}">${escapeHtml(String(draft.status || 'DRAFT'))}</span><span class="saved-mpl-secondary">${escapeHtml(formatDateTime(draft.updated_at || draft.created_at))}</span><span class="saved-mpl-secondary">${escapeHtml(savedMplCreatedByLabel(draft))}</span></td>
-        <td class="saved-mpl-action-cell">${draft.storage_error ? `<span class="status-tag needs-review" title="${escapeHtml(draft.storage_error)}">Damaged record preserved · restore from backup</span>` : `<button class="btn-table-preview" type="button" onclick="loadSavedMplDraft('${jsString(draft.id)}')">Open MPL</button><button class="btn-secondary table-action-btn" type="button" onclick="duplicateSavedMplDraft('${jsString(draft.id)}')">Copy</button>${canDelete ? `<button class="btn-mini-danger table-action-btn" type="button" onclick="deleteSavedMplDraft('${jsString(draft.id)}', '${jsString(draft.name || 'Untitled MPL')}')">Delete</button>` : ''}`}</td>
+        <td class="saved-mpl-action-cell">${draft.storage_error ? `<span class="status-tag needs-review" title="${escapeHtml(draft.storage_error)}">Damaged record preserved · restore from backup</span>` : `<button class="btn-table-preview" type="button" onclick="loadSavedMplDraft('${jsString(draft.id)}')">Open MPL</button><button class="btn-secondary table-action-btn" type="button" onclick="duplicateSavedMplDraft('${jsString(draft.id)}')">Copy</button>${window.workdriveSavedActions?.(draft) || ''}${canDelete ? `<button class="btn-mini-danger table-action-btn" type="button" onclick="deleteSavedMplDraft('${jsString(draft.id)}', '${jsString(draft.name || 'Untitled MPL')}')">Delete</button>` : ''}`}</td>
       </tr>
     `).join('');
   }
 
-  function savedMplUserLabel(draft = {}) {
-    return draft.updated_by || draft.created_by || draft.user || draft.saved_by || '—';
-  }
+
 
   function savedMplCreatedByLabel(draft = {}) {
     return draft.created_by || draft.user || draft.saved_by || draft.updated_by || '—';
@@ -2650,10 +2639,7 @@
     }
   }
 
-  function itemQuantityForWeight(item) {
-    const n = Number(String(item.qty_on_pallet || item.total_shipped || item.qty || '0').replace(/,/g, ''));
-    return Number.isFinite(n) ? n : 0;
-  }
+
 
   function applyProductMasterToDraft(draft, preserveManualWeights = true) {
     if (!draft) return;
@@ -2920,10 +2906,7 @@
     showMplProductMasterView();
   }
 
-  async function openB2BDirectory() {
-    await navigateToRoute('operations/directory');
-    showMplDirectoryView();
-  }
+
 
   async function openSharedProductMaster() {
     if (!b2bLabelTemplates.length) await loadB2BLabelTemplates();
@@ -2983,6 +2966,11 @@
 
   function setDownloadReady(isReady, href = '') {
     const dl = document.getElementById('btn-download');
+    document.querySelectorAll('[data-workdrive-current]').forEach(button => {
+      button.disabled = !isReady || !href;
+      button.hidden = !isReady || !href;
+    });
+    if (!isReady) window.workdriveActiveOutput = null;
     if (isReady) {
       dl.classList.remove('disabled');
       dl.setAttribute('aria-disabled', 'false');

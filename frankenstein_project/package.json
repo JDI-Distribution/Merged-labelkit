@@ -1,5 +1,6 @@
 {
   "scripts": {
+    "test:unit": "node --test tests/test_*.cjs",
     "test:e2e": "playwright test"
   },
   "devDependencies": {

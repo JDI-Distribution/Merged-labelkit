@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 
-from labelkit.reference_data import _apply_product_hierarchy, normalize_packaging_level, normalize_product_master_row
+from labelkit.reference_data import _apply_product_hierarchy, _boolish, normalize_packaging_level, normalize_product_master_row
 
 from .asn_parser import _normalize
 
@@ -57,21 +57,6 @@ def _normalize_packaging_level(value: Any) -> str:
     return normalize_packaging_level(value)
 
 
-def _boolish(value: Any, default: bool = False) -> bool:
-    if isinstance(value, bool):
-        return value
-    if value is None:
-        return default
-    raw = str(value).strip().lower()
-    if not raw:
-        return default
-    if raw in {"1", "true", "yes", "y", "on", "checked", "✅", "x"}:
-        return True
-    if raw in {"0", "false", "no", "n", "off", "unchecked", "barcode on product"}:
-        return False
-    if "barcode" in raw and "product" in raw:
-        return False
-    return default
 
 
 def _product_in_packing_list(row: Dict[str, Any], packaging_level: str) -> bool:

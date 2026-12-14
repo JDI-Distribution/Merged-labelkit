@@ -1192,9 +1192,7 @@
   }
 
 
-  function collectMplPalletIds(mpl) {
-    return window.LabelKitDocumentEditor.collectPalletIds(mpl);
-  }
+
 
   function buildPalletLabelDraftFromMplDraft(mplDraft) {
     const lists = mplDraft?.packing_lists || [];
@@ -1698,6 +1696,7 @@
       ensureCurrent();
       blobUrl = window.LabelKitPreview.create(blob);
       setDownloadReady(true, blobUrl);
+      window.workdriveActiveOutput = { key: outputKey, output: getGeneratedOutputs().find(([key]) => key === outputKey)?.[1] };
       setKehePreviewReady(renderType, true, blobUrl);
       setActivePreviewFormat(KEHE_PREVIEW_CONFIG[renderType]?.format || 'rollo');
       if (renderType === 'masterPackingList') {

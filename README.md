@@ -437,6 +437,27 @@ Set-Location .\frankenstein_project
 
 Open `http://127.0.0.1:9000/#home`.
 
+`frankenstein_project/labelkit_config.json` selects the `local` profile on this
+computer and the `catalyst` profile on AppSail. Local `workdrive_mode: local_test`
+lets you test the normal Save/Move buttons without Zoho credentials. Its explicit
+test banner means generated files are stored under `.local/workdrive-test/`,
+not uploaded to WorkDrive. Temporary pending files and receipts use
+`.local/workdrive/`. These directories are excluded from Git and Docker.
+The Catalyst profile uses `workdrive_mode: live` and the server-side
+`labelkitworkdrive` connection. Never put tokens in the configuration file.
+
+For an isolated demo that copies the local catalogs and keeps draft/test files
+separate, run from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe .\frankenstein_project\scripts\run_local_demo.py
+```
+
+It creates its configuration from the existing local profile under
+`frankenstein_project/.local/workdrive-demo/`. Create a manual document, generate
+it, and use the normal Save/Move buttons. The test banner identifies local
+storage; the demo never uploads to WorkDrive or edits the source catalog files.
+
 Use canonical hash routes only. Query-string cache busters such as `?verify=` and `?refresh=` are not required.
 
 Health check:
@@ -454,13 +475,13 @@ The response includes the application version and Git revision when they were pr
 ```powershell
 Set-Location .\frankenstein_project
 $env:PYTHONDONTWRITEBYTECODE = "1"
-..\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
+..\.venv\Scripts\python.exe -m pytest tests -q
 ```
 
 ### JavaScript unit tests
 
 ```powershell
-node --test tests/test_b2b_order_jobs.cjs tests/test_operations_readiness.cjs tests/test_address_delimiters.cjs tests/test_pallet_overrides.cjs tests/test_save_races.cjs
+npm run test:unit
 ```
 
 ### Browser workflow tests

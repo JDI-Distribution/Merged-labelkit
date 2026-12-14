@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import hashlib
-import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 import xml.etree.ElementTree as ET
 
 from .asn_parser import (
-    Pack,
     _carrier_from_td5,
     _extract_bsn_hl_groups,
     _extract_man_identifiers,
     _first_ref,
+    _format_edi_date as _format_date,
     _get_elem,
     _merge_duplicate_physical_packs,
     _parse_lin_pairs,
@@ -23,34 +22,9 @@ from .asn_parser import (
     _segment_refs,
     _td1_quantity_summary,
     find_kehe_dc,
-    parse_asn,
 )
 
 
-def _format_date(value: str) -> str:
-    """Convert various EDI date formats to MM/DD/YYYY for PDF consistency."""
-    value = (value or "").strip()
-    if not value:
-        return ""
-    m = re.match(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$", value)
-    if m:
-        mm = int(m.group(1))
-        dd = int(m.group(2))
-        year_s = m.group(3)
-        year = int(year_s) + 2000 if len(year_s) == 2 else int(year_s)
-        return f"{mm:02d}/{dd:02d}/{year:04d}"
-    digits = re.sub(r"\D", "", value)
-    if len(digits) == 8:
-        first4 = int(digits[:4])
-        last4 = int(digits[4:8])
-        if 1900 <= first4 <= 2100:
-            return f"{digits[4:6]}/{digits[6:8]}/{digits[0:4]}"
-        if 1900 <= last4 <= 2100:
-            return f"{digits[0:2]}/{digits[2:4]}/{digits[4:8]}"
-        return value
-    if len(digits) == 6:
-        return f"{digits[2:4]}/{digits[4:6]}/20{digits[0:2]}"
-    return value
 
 
 def _file_hash(path: str) -> str:

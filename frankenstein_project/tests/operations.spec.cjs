@@ -956,7 +956,7 @@ test('Directory reports failed server saves while keeping edits open', async ({ 
   await page.route('**/api/mpl/directory', route => route.request().method() === 'PUT'
     ? route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ detail: 'Injected save failure' }) })
     : route.continue());
-  await page.evaluate(() => saveMplDirectoryToBackend());
+  await page.evaluate(() => directoryTable.save());
   await expect(page.locator('#operations-status-bar')).toContainText('Directory was not saved to the server: Injected save failure');
   await expect(page.locator('#operations-status-bar')).toHaveClass(/error/);
 });

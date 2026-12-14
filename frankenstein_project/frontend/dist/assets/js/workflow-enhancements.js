@@ -302,7 +302,7 @@
       .map(([label, value]) => `<div class="workflow-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(String(value))}</strong></div>`).join('')}</div>
       ${jobGroups.size ? `<section class="workflow-warning-panel"><header><strong>Label job</strong><span>${jobGroups.size}</span></header><div class="workflow-warning-list">${[...jobGroups.values()].map(group => `<div class="workflow-warning-row"><strong>${escapeHtml(group.sku)}</strong><small>${escapeHtml(group.type)}</small><span>${escapeHtml(String(group.copies))} label(s)</span></div>`).join('')}</div></section>` : ''}
       ${labelCounts.size && !isCompactLabelSummary ? `<section class="workflow-warning-panel"><header><strong>Labels by type</strong><span>${labelCounts.size}</span></header><div class="workflow-warning-list">${[...labelCounts.entries()].map(([label, count]) => `<div class="workflow-warning-row"><strong>${escapeHtml(label)}</strong><small>Included in this print run</small><span>${count}</span></div>`).join('')}</div></section>` : ''}
-      <section class="workflow-warning-panel"><header><div><strong>Generated files</strong><small>Open each PDF directly from here—no need to return to the document sections.</small></div><span>${outputs.length}</span></header><div class="workflow-warning-list">${outputs.length ? outputs.map(([key, output]) => `<div class="workflow-generated-file"><div><strong>${escapeHtml(output.name || 'PDF')}</strong><small>${escapeHtml(output.labelType || '')}</small></div><span>${escapeHtml(String(output.pages || 0))} page(s)</span><button class="btn-secondary" type="button" onclick="openGeneratedOutput('${jsString(key)}')">Open PDF</button></div>`).join('') : '<div class="workflow-warning-row"><strong>No PDFs</strong><small>Generate a document to populate this summary.</small><span></span></div>'}</div></section>`;
+      <section class="workflow-warning-panel"><header><div><strong>Generated files</strong><small>Open each PDF directly from here—no need to return to the document sections.</small></div><span>${outputs.length}</span></header><div class="workflow-warning-list">${outputs.length ? outputs.map(([key, output]) => `<div class="workflow-generated-file"><div><strong>${escapeHtml(output.name || 'PDF')}</strong><small>${escapeHtml(output.labelType || '')}</small></div><span>${escapeHtml(String(output.pages || 0))} page(s)</span><button class="btn-secondary" type="button" onclick="openGeneratedOutput('${jsString(key)}')">Open PDF</button><button class="btn-secondary" type="button" onclick="workdriveGenerated('${jsString(key)}')">Save to WorkDrive</button></div>`).join('') : '<div class="workflow-warning-row"><strong>No PDFs</strong><small>Generate a document to populate this summary.</small><span></span></div>'}</div></section>`;
     modal?.classList.add('visible');
   };
   window.closePrintSummary = () => document.getElementById('workflow-print-summary-modal')?.classList.remove('visible');
@@ -324,6 +324,7 @@
     blobUrl = generatedOutputPreviewUrl;
     document.getElementById('btn-download').download = output.name || 'document.pdf';
     setDownloadReady(true, generatedOutputPreviewUrl);
+    window.workdriveActiveOutput = { key, output };
     setActivePreviewFormat(output.format || (/packing list/i.test(output.labelType || '') ? 'a4' : 'rollo'));
     resetPreviewSurface();
     closePrintSummary();

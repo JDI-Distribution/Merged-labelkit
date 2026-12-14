@@ -19,16 +19,6 @@
     );
   }
 
-  function orderInstanceOptionLabel(instance = {}) {
-    const id = orderContextClean(instance.ecomdash_id) || 'No record ID';
-    const customer = orderInstanceCustomerLabel(instance);
-    const date = orderContextClean(instance.invoice_date) || 'No date';
-    const skuCount = Number(instance.sku_count || 0);
-    const matchedCount = Number(instance.matched_sku_count || 0);
-    const recommended = instance.recommended ? 'Recommended · ' : '';
-    const match = matchedCount ? ` · ${matchedCount}/${skuCount} SKU matches` : ` · ${skuCount} SKU(s)`;
-    return `${recommended}${customer} · ${date}${match} · Record ${id}`;
-  }
 
   function renderOrderInstanceTableRows(body, instances = [], selectionHandler) {
     if (!body) return;

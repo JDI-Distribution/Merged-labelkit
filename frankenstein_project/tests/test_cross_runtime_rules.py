@@ -1,4 +1,5 @@
 """Shared examples must produce the same rules in the browser and PDF backend."""
+import pipelines.kehe_pipeline as kehe_compat
 import json
 import subprocess
 import unittest
@@ -41,3 +42,23 @@ console.log(JSON.stringify(plans.map(entries => entries.map(raw => {
             with self.subTest(scenario=index):
                 entries, _ = _mpl_build_tihi_entries(mpl, mpl['items'])
                 self.assertEqual(browser[index], [[entry[field] for field in fields] for entry in entries])
+
+
+class PublicApiCompatibilityTests(unittest.TestCase):
+    def test_kehe_compatibility_wrapper_preserves_useful_public_api(self):
+        expected_names = (
+            "Address",
+            "Item",
+            "Order",
+            "Pack",
+            "build_document_shipments",
+            "format_sscc_groups",
+            "normalize_sscc",
+            "parse_asn",
+            "parse_kehe_document_header",
+            "parse_kehe_document_headers",
+            "wrap_text",
+        )
+        for name in expected_names:
+            self.assertIn(name, kehe_compat.__all__)
+            self.assertTrue(hasattr(kehe_compat, name), name)

@@ -227,6 +227,7 @@
   <div id="generation-progress-actions" class="generation-progress-actions" hidden>
     <button id="generation-progress-download" class="btn-generate" type="button" hidden>Download files</button>
     <button id="generation-progress-preview" class="btn-secondary" type="button" hidden>Open preview</button>
+    <button class="btn-secondary" type="button" data-workdrive-current onclick="workdriveCurrent()" disabled>Save to WorkDrive</button>
     <button id="generation-progress-close" class="btn-secondary" type="button" onclick="LabelKitGenerationProgress.close()">Done</button>
   </div>
 </section>
@@ -286,6 +287,7 @@
         </div>
         <div class="match-actions">
           <button class="btn-secondary disabled" id="btn-open-preview" onclick="openPreview()" disabled>Open Preview</button>
+          <button class="btn-secondary" type="button" data-workdrive-current onclick="workdriveCurrent()" disabled>Save to WorkDrive</button>
           <div class="kehe-preview-actions" id="kehe-preview-actions">
             <button class="btn-secondary disabled" id="btn-preview-kehe-labels" onclick="openKehePreview('labels')" disabled>GS1 Labels Preview</button>
             <button class="btn-secondary disabled" id="btn-preview-pallet-label" onclick="openKehePreview('palletLabel')" disabled>Pallet Label Preview</button>
@@ -682,6 +684,7 @@
           </svg>
           <span id="btn-download-label">Download PDF</span>
         </a>
+        <button class="btn-secondary" type="button" data-workdrive-current onclick="workdriveCurrent()" disabled>Save to WorkDrive</button>
         <button class="btn-preview-print" id="btn-print-preview" type="button" onclick="printActivePreview()" title="Open printer settings for this PDF">
           <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v7H6z"/>
@@ -733,6 +736,7 @@
         <button class="btn-secondary hidden" id="btn-mpl-versions" type="button" onclick="openMplVersionHistory()">Version History</button>
         <button class="btn-secondary hidden" id="btn-save-mpl-only" type="button" onclick="saveActiveMplDraft({ createVersion: true })">Save Now</button>
         <button class="btn-secondary hidden" id="btn-save-mpl-draft" onclick="renderEditedKeheDocument({ saveMplDraft: true })">Save &amp; Generate PDF</button>
+        <button class="btn-secondary hidden" id="btn-workdrive-editor" type="button" onclick="workdriveEditor()">Save to WorkDrive</button>
         <button class="btn-secondary hidden" id="btn-operations-review-continue" type="button" onclick="finishOperationsDocumentReview()">Approve Document</button>
         <button class="btn-generate" id="btn-render-edited-document" onclick="renderEditedKeheDocument()">
           Generate PDF from Edited Values
@@ -1175,6 +1179,11 @@
       </div>
       <div class="editor-footer">
         <button class="btn-secondary" onclick="closeSavedMplModal()">Close</button>
+        <label><input type="checkbox" id="workdrive-select-all" onchange="workdriveSelectAll(this.checked)"> Select all filtered packing lists</label>
+        <span id="workdrive-selected-count" aria-live="polite">0 selected</span>
+        <button class="btn-secondary" type="button" data-workdrive-bulk onclick="workdriveSaved(null, 'save')" disabled>Save selected to WorkDrive</button>
+        <button class="btn-secondary" type="button" data-workdrive-bulk id="workdrive-move-selected" onclick="workdriveSaved(null, 'move')" disabled>Move selected to WorkDrive</button>
+        <button class="btn-secondary" type="button" onclick="workdriveHistory()">WorkDrive transfers</button>
       </div>
     </div>
   </div>
@@ -1394,6 +1403,20 @@
   </div>
 
 
+<div class="editor-panel" id="workdrive-dialog" role="dialog" aria-modal="true" aria-labelledby="workdrive-title">
+ <div class="editor-dialog kehe-product-master-dialog">
+  <div class="editor-toolbar"><div class="editor-title" id="workdrive-title">Save generated files to WorkDrive</div></div>
+  <div class="editor-body">
+  <p id="workdrive-message" role="status" aria-live="polite"></p>
+  <div id="workdrive-items"></div>
+  <label id="workdrive-removal" hidden><input id="workdrive-remove-confirm" type="checkbox"> Remove the selected saved packing lists and their version history from the app only after their generated PDFs are verified in WorkDrive. Editable app entries cannot be restored from these PDFs.</label>
+  </div>
+  <div class="editor-footer">
+    <button id="workdrive-run" class="btn-generate" type="button">Save reviewed files to WorkDrive</button>
+    <button id="workdrive-close" class="btn-secondary" type="button">Close</button>
+  </div>
+ </div>
+</div>
 <script src="/assets/js/generation-progress.js"></script>
 <dialog id="michaels-batch-choice" class="michaels-batch-choice" aria-labelledby="michaels-batch-choice-title" aria-describedby="michaels-batch-choice-note">
   <span class="michaels-batch-eyebrow">Michaels documents</span>
@@ -1442,6 +1465,7 @@
   <script src="/assets/js/operations-products.js"></script>
   <script src="/assets/js/operations-orders.js"></script>
   <script src="/assets/js/workflow-enhancements.js"></script>
+  <script src="/assets/js/workdrive.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {

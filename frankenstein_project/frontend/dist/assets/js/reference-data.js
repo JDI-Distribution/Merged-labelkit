@@ -95,9 +95,7 @@
     document.getElementById('kehe-product-master-modal').classList.add('visible');
   }
 
-  function openKeheProductMasterModal() {
-    navigateToRoute('kehe/product-master');
-  }
+
 
   function hideKeheProductMasterView() {
     document.getElementById('kehe-product-master-modal').classList.remove('visible');
@@ -532,16 +530,14 @@
     if (typeof operationsNewProduct !== 'undefined' && operationsNewProduct && !operationsNewProduct.saved) return;
     productMasterTable.debounced();
   }
-  function saveMplProductMasterToBackend() { return productMasterTable.save(); }
+
 
   function showMplProductMasterView() {
     renderMplProductMasterTable();
     document.getElementById('mpl-product-master-modal').classList.add('visible');
   }
 
-  function openMplProductMasterModal() {
-    navigateToRoute('mpl/product-master');
-  }
+
 
   function hideMplProductMasterView() {
     document.getElementById('mpl-product-master-modal').classList.remove('visible');
@@ -750,11 +746,7 @@
     renderMplProductEditor();
   }
 
-  function copyMplEachSkuToDisplay(groupKey) {
-    const eachEntry = mplProductLevelEntry(mplProductEntriesForGroup(groupKey), 'Each');
-    if (!eachEntry) return;
-    updateMplProductGroupField(groupKey, 'display_sku', eachEntry.row.sku || '');
-  }
+
 
   function updateMplProductFinalField(groupKey, key, value) {
     if (!hasPermission('table_crud')) return;
@@ -1348,9 +1340,7 @@
     document.getElementById('kehe-dc-directory-modal').classList.add('visible');
   }
 
-  function openKeheDcDirectoryModal() {
-    navigateToRoute('kehe/dc-directory');
-  }
+
 
   function hideKeheDcDirectoryView() {
     document.getElementById('kehe-dc-directory-modal').classList.remove('visible');
@@ -1525,16 +1515,14 @@
 
   function loadMplDirectoryFromBackend() { return directoryTable.load(); }
   function saveMplDirectoryToBackendDebounced() { directoryTable.debounced(); }
-  function saveMplDirectoryToBackend() { return directoryTable.save(); }
+
 
   function showMplDirectoryView() {
     renderMplDirectoryTable();
     document.getElementById('mpl-directory-modal').classList.add('visible');
   }
 
-  function openMplDirectoryModal() {
-    navigateToRoute('mpl/directory');
-  }
+
 
   function hideMplDirectoryView() {
     document.getElementById('mpl-directory-modal').classList.remove('visible');
@@ -1770,10 +1758,7 @@
     enhanceSearchableSelects(body);
   }
 
-  function selectMplDirectoryCard(index, event) {
-    event?.preventDefault();
-    openMplDirectoryEditor(index);
-  }
+
 
   function addMplDirectoryRow(seed = {}) {
     if (!hasPermission('table_crud')) return;
@@ -1808,21 +1793,7 @@
     setStatus('This address will now appear in both Ship To and Bill To dropdowns.', 'success');
   }
 
-  function saveMplDirectoryShipFromOverride(index) {
-    if (!hasPermission('table_crud')) return;
-    const input = document.querySelector(`#directory-origin-custom-${index} textarea`);
-    const address = String(input?.value || '').trim();
-    if (!address) return;
-    addMplDirectoryRow({
-      storefront: normalizeDcDirectoryRow(mplDirectoryRows[index] || {}).storefront,
-      name: 'Saved origin',
-      address_type: 'SHIP_FROM',
-      record_type: 'SHIP_FROM',
-      address,
-      verification_status: 'DRAFT',
-      is_active: true,
-    });
-  }
+
 
   async function useMplDirectoryForB2B(index) {
     const row = mplDirectoryRows[index];
