@@ -6,8 +6,8 @@ test('saved batch survives reload until the user acknowledges clearing it',async
   for(const batch of oldChoices.batches)await request.post('/michaels/temporary/'+batch.visit_id+'/close',{form:{confirmed:'true'}});
   const xml='<ASN><SegmentRef ID="BSN"><Element Pos="02" Value="TEST"/></SegmentRef><HL-LOOP><SegmentRef ID="HL"><Element Pos="03" Value="O"/></SegmentRef><SegmentRef ID="PRF"><Element Pos="01" Value="40000001"/></SegmentRef></HL-LOOP><HL-LOOP><SegmentRef ID="HL"><Element Pos="03" Value="P"/></SegmentRef><SegmentRef ID="MAN"><Element Pos="02" Value="000000000000000001"/></SegmentRef><SegmentRef ID="REF"><Element Pos="02" Value="1Z999AA10123456781"/></SegmentRef></HL-LOOP></ASN>';
   await page.goto('/#michaels');
-  await expect(page.getByRole('dialog',{name:'Continue or start fresh?'})).toBeVisible();
-  await expect(page.locator('#michaels-batch-continue')).toBeDisabled();
+  await expect(page.getByRole('dialog',{name:'Start a new batch'})).toBeVisible();
+  await expect(page.locator('#michaels-batch-continue')).toBeHidden();
   await page.locator('#michaels-batch-fresh').click();
   await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
   await page.locator('#michaels-weekly-total').fill('100');
@@ -48,13 +48,13 @@ test('local page with older backend automatically opens the current preview', as
   await page.route('**/openapi.json',route=>route.fulfill({json:{paths:{}}}));
   await page.goto('/#michaels');
   await expect(page).toHaveURL(target.origin+'/#michaels');
-  await expect(page.getByRole('dialog',{name:'Continue or start fresh?'})).toBeVisible();
+  await expect(page.getByRole('dialog',{name:/Start a new batch|Continue or start fresh/})).toBeVisible();
 });
 
 test('local preview marker cannot redirect to an external website', async({page,baseURL})=>{
   await page.route('**/assets/local-preview.json',route=>route.fulfill({json:{origin:'http://elsewhere.example',app_id:'merged-labelkit',capability:'michaels-temporary'}}));
   await page.goto('/#michaels');
-  await expect(page.getByRole('dialog',{name:'Continue or start fresh?'})).toBeVisible();
+  await expect(page.getByRole('dialog',{name:/Start a new batch|Continue or start fresh/})).toBeVisible();
   await expect(page).toHaveURL(new URL('/#michaels',baseURL).href);
 });
 

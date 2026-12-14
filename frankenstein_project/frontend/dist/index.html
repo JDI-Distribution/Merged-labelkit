@@ -29,7 +29,8 @@
 <body data-module="home">
 
 <header class="auth-locked">
-  <button class="jdi-mark" onclick="workspaceNavigate('home')" aria-label="Go to kit selection">
+  <button class="workspace-menu-toggle" id="workspace-menu-toggle" type="button" aria-label="Collapse navigation" aria-controls="workspace-nav" aria-expanded="true" onclick="toggleWorkspaceNavigation()">☰</button>
+  <button class="jdi-mark" onclick="workspaceNavigate('home')" aria-label="Go to Home">
     <img src="/assets/img/mpl-brands/jdi_distribution.png" alt="JDI Distribution — Consumer products. Global brands.">
   </button>
   <div class="header-app">
@@ -42,24 +43,26 @@
     <button type="button" onclick="openSharedProductMaster()">Product Master</button>
     <button type="button" onclick="openSharedCustomerDirectory()">Customer Directory</button>
   </nav>
-  <div class="auth-user-chip hidden" id="auth-user-chip">
-    <div>
+  <details class="auth-user-chip hidden" id="auth-user-chip">
+    <summary aria-label="Account menu" title="Account menu"><span class="account-avatar" aria-hidden="true">●</span><span class="account-label">Account</span></summary>
+    <div class="account-menu">
       <div class="auth-user-name" id="auth-user-name">Signed in</div>
       <div class="auth-user-role" id="auth-user-role">User</div>
-    </div>
     <button class="btn-auth-logout hidden" id="auth-logout-btn" type="button" onclick="handleAuthLogout()">Sign Out</button>
-  </div>
+    </div>
+  </details>
 </header>
 
 <nav class="workspace-nav hidden" id="workspace-nav" aria-label="Workflow navigation">
+  <div class="workspace-nav-top"><span class="workspace-wordmark">LabelKit</span><button type="button" class="workspace-rail-toggle" aria-label="Show header and navigation" title="Show header and navigation" onclick="revealWorkspaceHeader()">☰</button></div>
+  <button type="button" data-workspace="home" title="Home" onclick="workspaceNavigate('home')"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-text">Home</span></button>
   <span class="workspace-nav-label">Workflows</span>
-  <button type="button" data-workspace="home" onclick="workspaceNavigate('home')">LabelKit</button>
-  <button type="button" data-workspace="michaels" onclick="workspaceNavigate('michaels')">Michaels</button>
-  <button type="button" data-workspace="kehe" onclick="workspaceNavigate('kehe')">KeHE / PFG North</button>
-  <button type="button" data-workspace="operations" onclick="workspaceNavigate('operations')">Order Documents</button>
+  <button type="button" data-workspace="operations" title="Order Documents" onclick="workspaceNavigate('operations')"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-text">Order Documents</span></button>
+  <button type="button" data-workspace="michaels" title="Michaels" onclick="workspaceNavigate('michaels')"><span class="nav-icon" aria-hidden="true">▣</span><span class="nav-text">Michaels</span></button>
+  <button type="button" data-workspace="kehe" title="KeHE / PFG North" onclick="workspaceNavigate('kehe')"><span class="nav-icon" aria-hidden="true">▱</span><span class="nav-text">KeHE / PFG North</span></button>
   <span class="workspace-nav-label">Saved work</span>
-  <button type="button" data-workspace="saved" onclick="workspaceNavigate('saved')">Saved Packing Lists</button>
-  <button type="button" onclick="workdriveHistory()">WorkDrive transfers</button>
+  <button type="button" data-workspace="saved" title="Saved Packing Lists" onclick="workspaceNavigate('saved')"><span class="nav-icon" aria-hidden="true">▥</span><span class="nav-text">Saved Packing Lists</span></button>
+  <button type="button" data-workspace="transfers" title="WorkDrive transfers" onclick="workspaceNavigate('transfers')"><span class="nav-icon" aria-hidden="true">⇅</span><span class="nav-text">WorkDrive transfers</span></button>
 </nav>
 
 <section class="auth-gate visible" id="auth-gate">
@@ -121,12 +124,18 @@
             <span class="kit-choice-copy">
               <span class="kit-choice-eyebrow">Order operations</span>
               <strong>Order Documents</strong>
-              <span class="kit-choice-description">One workflow for DecoPac / Dutch Bros / Fancy and other configured B2B customers. Load one sales order, then review every required document.</span>
-              <span class="kit-choice-meta"><span>One order lookup</span><span>Labels</span><span>MPL + Ti-Hi</span><span>Pallet labels</span></span>
+              <span class="kit-choice-description">Load up to 100 sales orders, or create documents manually. Review labels, packing lists, Ti-Hi plans and pallet labels.</span>
+              <span class="kit-choice-meta"><span>Sales orders or manual entry</span><span>Labels</span><span>MPL + Ti-Hi</span><span>Pallet labels</span></span>
             </span>
             <span class="kit-choice-arrow" aria-hidden="true">&#8594;</span>
           </button>
         </div>
+      </div>
+      <div class="home-quick-actions" aria-label="Quick actions">
+        <h3>Quick actions</h3>
+        <button type="button" class="btn-secondary" onclick="openOperationsCustomLabels()">Create Label</button>
+        <button type="button" class="btn-secondary" onclick="openOperationsCustomMpl()">Create Packing List</button>
+        <button type="button" class="btn-secondary" onclick="workspaceNavigate('saved')">Saved Packing Lists</button>
       </div>
     </div>
   </section>
@@ -347,14 +356,12 @@
     <div class="operations-workspace-shell">
       <header class="operations-hero module-header-card">
         <div>
-          <div class="workspace-eyebrow">Order operations</div>
           <h1>Order Documents</h1>
-          <p>Prepare labels, packing lists, Ti-Hi plans and pallet labels. Enter one or more sales order numbers, then verify and review their documents.</p>
         </div>
         <div class="operations-hero-actions" aria-label="Order document workflows">
-          <button class="btn-secondary operations-order-action" type="button" onclick="openOperationsOrderLookup()"><span aria-hidden="true">SO</span> Generate With Order Number</button>
-          <button class="btn-secondary" type="button" onclick="openOperationsCustomMpl()"><span aria-hidden="true">＋</span> Create Packing List Without an Order</button>
-          <button class="btn-secondary" type="button" onclick="openOperationsCustomLabels()"><span aria-hidden="true">＋</span> Create Label Without an Order</button>
+          <button class="btn-secondary operations-order-action" type="button" aria-label="Generate With Order Number" onclick="openOperationsOrderLookup()">From Sales Order</button>
+          <button class="btn-secondary" type="button" aria-label="Create Packing List Without an Order" onclick="openOperationsCustomMpl()">Manual Packing List</button>
+          <button class="btn-secondary" type="button" aria-label="Create Label Without an Order" onclick="openOperationsCustomLabels()">Manual Label</button>
         </div>
       </header>
 
@@ -471,7 +478,7 @@
                   <summary><span><strong>Manual label setup</strong><small>Choose a customer, product, packaging level, destination, and template.</small></span><span class="b2b-override-action">Set up label</span></summary>
                 <section class="b2b-template-gallery hidden" id="b2b-template-gallery" aria-label="Label template gallery">
                   <div class="b2b-template-gallery-heading">
-                    <div><span>Start with a template</span><strong>Choose the label design</strong><small>Select one or more labels. Selecting a card opens that label in the manual editor.</small></div>
+                    <div><strong>Select Template</strong><small>Select one or more labels, then configure a product.</small></div>
                     <span class="b2b-template-gallery-count" id="b2b-template-gallery-count">0 templates</span>
                   </div>
                   <div class="b2b-template-gallery-filters">
@@ -1169,11 +1176,11 @@
           <table class="kehe-product-master-table saved-mpl-table">
             <thead>
               <tr>
-                <th>MPL / PO</th>
+                <th><button type="button" class="table-sort" onclick="sortSavedMplList('name', this)">MPL / PO <span aria-hidden="true">↕</span></button></th>
                 <th>Customer / Order</th>
                 <th>Ship To</th>
                 <th>Contents</th>
-                <th>Status / Updated</th>
+                <th><button type="button" class="table-sort" onclick="sortSavedMplList('updated_at', this)">Status / Updated <span aria-hidden="true">↕</span></button></th>
                 <th>Actions</th>
               </tr>
             </thead>

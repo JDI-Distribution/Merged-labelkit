@@ -1036,7 +1036,7 @@ test('Editing during packing-list rendering prevents approval of the older PDF',
   await page.evaluate(() => window.pendingApproval);
   expect(await page.evaluate(() => orderDocumentsState.reviewedDocuments.mpl)).toBe(false);
   await expect(page.locator('.operations-file-row')).toHaveCount(0);
-  await expect(page.locator('#btn-operations-review-top')).toBeVisible();
+  await expect(page.locator('#btn-operations-review-continue')).toBeVisible();
 });
 
 test('Changing label settings during rendering discards the older preview', async ({ page }) => {

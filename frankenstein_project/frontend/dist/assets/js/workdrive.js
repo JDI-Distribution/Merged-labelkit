@@ -23,6 +23,19 @@
     const all = document.getElementById('workdrive-select-all');
     if (all) { all.checked = !!visible.length && visible.every(id => selection.has(id)); all.indeterminate = visible.some(id => selection.has(id)) && !all.checked; }
   };
+  function renderHistory() {
+    const states = [...new Set(rows.map(row => row.transfer?.state).filter(Boolean))];
+    const previousFilter = document.getElementById('workdrive-history-filter')?.value || '';
+    document.getElementById('workdrive-items').innerHTML = `<div class="table-filter-toolbar"><label class="table-filter-control"><span>Status</span><select id="workdrive-history-filter"><option value="">All transfers</option>${states.map(state => `<option value="${escape(state)}" ${state === previousFilter ? 'selected' : ''}>${escape(state.replaceAll('_', ' '))}</option>`).join('')}</select></label><span class="table-filter-count">${rows.length} transfers</span></div>
+      <div class="workdrive-history-scroll"><table class="workspace-table workdrive-history-table"><thead><tr><th>File / Destination</th><th>Status</th><th>Updated / Saved by</th><th>Actions</th></tr></thead><tbody>${rows.map((row,index) => {
+        const value = row.transfer;
+        const link = value.url || `/api/workdrive/transfers/${encodeURIComponent(value.id)}/preview`;
+        const status = value.state.replaceAll('_', ' ');
+        const date = value.updated_at || value.created_at;
+        const review = !value.file_id && row.reviewRequired !== false ? `<label class="transfer-review"><input type="checkbox" data-workdrive-reviewed="${index}" ${row.reviewed ? 'checked' : ''} ${busy ? 'disabled' : ''}> I reviewed this generated file</label>` : '';
+        return `<tr data-transfer-state="${escape(value.state)}" ${previousFilter && previousFilter !== value.state ? 'hidden' : ''}><td><strong>${escape(value.filename || row.name)}</strong><small>${escape(value.source?.order_folder_name || value.reference || value.kind || '')}</small>${review}${row.error ? `<p class="transfer-error" role="status">${escape(row.error)}</p>` : ''}</td><td><span class="status-tag ${value.file_id ? 'success' : 'needs-review'}">${escape(status)}</span></td><td><time datetime="${escape(date)}" title="${escape(date)}">${escape(formatDateTime(date))}</time><small>${escape(value.actor?.name || value.actor?.email || '—')}</small></td><td><a class="btn-secondary" href="${escape(link)}" target="_blank" rel="noopener">${value.url ? (value.simulated ? 'Open local test file' : 'Open in WorkDrive') : 'Preview generated file'}</a>${value.intent === 'move' && value.state !== 'moved' ? `<button class="btn-secondary" type="button" onclick="workdriveResumeMove(${index})">Resume move</button>` : ''}</td></tr>`;
+      }).join('') || '<tr><td colspan="4" class="empty-row">No WorkDrive transfers yet.</td></tr>'}</tbody></table></div>`;
+  }
   function render() {
     if (mode === 'order_details') {
       document.getElementById('workdrive-items').innerHTML = pendingOrderNames.map((item,index) => `<article class="workdrive-item">
@@ -38,12 +51,13 @@
       document.getElementById('workdrive-removal').hidden = true;
       return;
     }
-    document.getElementById('workdrive-items').innerHTML = rows.map((row, index) => {
+    if (mode === 'history') renderHistory();
+    else document.getElementById('workdrive-items').innerHTML = rows.map((row, index) => {
       const value = row.transfer;
       const destination = value?.simulated ? 'local test storage' : 'WorkDrive';
       let status = value ? 'Ready for review' : 'Preparing PDF…';
       if (value?.state === 'uploading') status = 'Awaiting upload verification';
-      if (value?.file_id) status = `Already saved to ${destination} by ${value.actor?.email || value.actor?.name || 'a user'} on ${value.created_at}`;
+      if (value?.file_id) status = `Already saved to ${destination} by ${value.actor?.email || value.actor?.name || 'a user'} on ${formatDateTime(value.created_at)}`;
       if (value?.state === 'moved') status = `Moved to ${destination}`;
       if (row.error) status = row.error;
       const link = value?.url || (value ? `/api/workdrive/transfers/${encodeURIComponent(value.id)}/preview` : '');
@@ -69,8 +83,9 @@
   }
   function open(nextRows, action) {
     rows = nextRows; mode = action;
+    modal().classList.toggle('workdrive-history-page', action === 'history');
     document.getElementById('workdrive-remove-confirm').checked = false;
-    document.getElementById('workdrive-title').textContent = action === 'move' ? 'Move generated packing lists to WorkDrive' : 'Save generated files to WorkDrive';
+    document.getElementById('workdrive-title').textContent = action === 'history' ? 'WorkDrive Transfers' : action === 'move' ? 'Move generated packing lists to WorkDrive' : 'Save generated files to WorkDrive';
     modal().classList.add('visible');
     message(action === 'move' ? 'After each PDF is saved and verified, its saved packing list and version history will be removed from the app.' : 'The generated file will be saved in its WorkDrive folder. Existing saved packing lists stay in the app.');
     render();
@@ -183,6 +198,7 @@
   };
   window.workdriveHistory = async () => {
     if (busy || isOpen()) return;
+    if (!location.hash.endsWith('/transfers')) return navigateToRoute(`${getCurrentPage()}/transfers`);
     open([], 'history');
     busy = true; render();
     try {
@@ -194,6 +210,8 @@
   };
   window.workdriveResumeMove = index => {
     rows = [rows[index]]; mode = 'move';
+    modal().classList.remove('workdrive-history-page');
+    document.getElementById('workdrive-title').textContent = 'Move generated packing lists to WorkDrive';
     document.getElementById('workdrive-remove-confirm').checked = false;
     message('Resume this move using its existing transfer. App cleanup runs only after file verification.');
     render();
@@ -253,7 +271,10 @@
   }
   document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('workdrive-run').addEventListener('click', run);
-    document.getElementById('workdrive-close').addEventListener('click', () => { if (!busy) { modal().classList.remove('visible'); pendingOrderForm = null; pendingOrderNames = []; } });
+    document.getElementById('workdrive-close').addEventListener('click', () => { if (!busy) { modal().classList.remove('visible'); pendingOrderForm = null; pendingOrderNames = []; if (location.hash.endsWith('/transfers')) closeCurrentRouteView(); } });
+    document.getElementById('workdrive-items').addEventListener('change', event => {
+      if (event.target.id === 'workdrive-history-filter') document.querySelectorAll('[data-transfer-state]').forEach(row => { row.hidden = !!event.target.value && row.dataset.transferState !== event.target.value; });
+    });
     const updateOrderName = event => {
       const index = event.target.dataset.orderBrand ?? event.target.dataset.orderStorefront;
       if (index === undefined || mode !== 'order_details') return;
@@ -293,5 +314,10 @@
       const generated = await renderEditedKeheDocument({outputKey:key,scope:selectedKit === 'kehe' ? 'kehe' : 'workdrive-review',keepEditorOpen:true,openPreview:false,showSummary:false});
       if (generated) await window.workdriveGenerated(key);
     } finally { button.disabled = false; }
+  };
+  window.LabelKitWorkDriveUI = {
+    isBusy: () => busy && mode !== 'history',
+    close: () => { if (!busy || mode === 'history') modal().classList.remove('visible'); },
+    closeHistory: () => { if (mode === 'history' && !location.hash.endsWith('/transfers')) modal().classList.remove('visible'); },
   };
 })();

@@ -851,13 +851,17 @@
   }
 
   function setHistoryRoute(route, replace = false) {
-    return window.LabelKitRouter.write(route, { replace });
+    const normalized = window.LabelKitRouter.write(route, { replace });
+    window.LabelKitWorkspace?.rememberRoute(normalized);
+    return normalized;
   }
 
   async function navigateToRoute(route, replace = false) {
     const normalized = normalizeAppRoute(route);
+    if (window.LabelKitWorkspace && !window.LabelKitWorkspace.allowNavigation(normalized)) return;
+    if (normalized !== getRouteFromHash()) window.LabelKitWorkDriveUI?.close();
     setHistoryRoute(normalized, replace);
-    await applyRouteFromNavigation(normalized);
+    await applyRouteFromNavigation(normalized, true);
   }
 
   function setHistoryPage(pageName, replace = false) {
@@ -888,6 +892,7 @@
   }
 
   function hideAllRouteViews(options = {}) {
+    window.LabelKitWorkDriveUI?.closeHistory();
     [
       'kehe-product-master-modal',
       'kehe-dc-directory-modal',
@@ -926,8 +931,13 @@
     closeCurrentRouteView(getCurrentPage());
   }
 
-  async function applyRouteFromNavigation(route = getRouteFromHash()) {
+  async function applyRouteFromNavigation(route = getRouteFromHash(), approved = false) {
     const normalized = normalizeAppRoute(route);
+    if (!approved && window.LabelKitWorkspace && !window.LabelKitWorkspace.allowNavigation(normalized)) {
+      setHistoryRoute(window.LabelKitWorkspace.currentRoute(), true);
+      return;
+    }
+    if (window.LabelKitWorkspace && normalized !== window.LabelKitWorkspace.currentRoute()) window.LabelKitWorkDriveUI?.close();
     if (window.LabelKitGenerationProgress?.isActive() && normalized !== window.LabelKitGenerationProgress.lockedRoute()) {
       setHistoryRoute(window.LabelKitGenerationProgress.lockedRoute(), true);
       return;
@@ -941,12 +951,17 @@
     if (normalizeAppRoute(getRouteFromHash()) !== normalized) return;
     hideAllRouteViews({ keepTiHi: routeSubpath(normalized).startsWith('tihi/') });
     await showRouteView(normalized);
+    window.LabelKitWorkspace?.didNavigate(normalized);
   }
 
   async function showRouteView(route = getRouteFromHash()) {
     const normalized = normalizeAppRoute(route);
     const subpath = routeSubpath(normalized);
     if (!subpath) return;
+    if (subpath === 'transfers') {
+      await workdriveHistory();
+      return;
+    }
 
     if (routePage(normalized) === 'operations' && ['labels', 'packing', 'pallets', 'files'].includes(subpath)) {
       selectOperationsTab(subpath, false);
@@ -2000,6 +2015,7 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || 'Could not load saved MPL drafts.');
       savedMplDrafts = Array.isArray(data.drafts) ? data.drafts : [];
+      if (!getRouteFromHash().endsWith('/saved')) return;
       renderSavedMplList();
       document.getElementById('saved-mpl-modal').classList.add('visible');
     } catch (err) {
@@ -2040,12 +2056,12 @@
     }
     body.innerHTML = filtered.map(draft => `
       <tr>
-        <td><label><input type="checkbox" aria-label="Select ${escapeHtml(draft.name || 'packing list')}" ${draft.storage_error ? 'disabled' : ''} ${window.workdriveIsSelected?.(draft.id) ? 'checked' : ''} onchange="workdriveToggle('${jsString(draft.id)}', this.checked)"> <strong class="saved-mpl-primary">${escapeHtml(draft.name || 'Untitled MPL')}</strong></label><span class="saved-mpl-secondary">PO ${escapeHtml(draft.customer_po_number || '—')}</span>${/^copy of\s/i.test(String(draft.name || '')) ? '<span class="status-tag needs-review">Copy</span>' : ''}</td>
+        <td><label><input type="checkbox" aria-label="Select ${escapeHtml(draft.name || 'packing list')}" ${draft.storage_error ? 'disabled' : ''} ${window.workdriveIsSelected?.(draft.id) ? 'checked' : ''} onchange="workdriveToggle('${jsString(draft.id)}', this.checked)"> <strong class="saved-mpl-primary" title="${escapeHtml(draft.name || 'Untitled MPL')}">${escapeHtml(draft.name || 'Untitled MPL')}</strong></label><span class="saved-mpl-secondary">PO ${escapeHtml(draft.customer_po_number || '—')}</span>${/^copy of\s/i.test(String(draft.name || '')) ? '<span class="status-tag needs-review">Copy</span>' : ''}</td>
         <td><strong class="saved-mpl-primary">${escapeHtml(draft.customer_code || '—')}</strong><span class="saved-mpl-secondary">Order ${escapeHtml(draft.order_number || '—')}</span></td>
-        <td class="saved-mpl-ship-to">${escapeHtml(draft.ship_to || '—')}</td>
-        <td><strong class="saved-mpl-primary">${escapeHtml(draft.total_pallets || '—')} pallets</strong><span class="saved-mpl-secondary">${escapeHtml(draft.item_count || '0')} items</span></td>
-        <td><span class="status-tag ${String(draft.status || 'DRAFT').toUpperCase() === 'APPROVED' ? 'success' : 'needs-review'}">${escapeHtml(String(draft.status || 'DRAFT'))}</span><span class="saved-mpl-secondary">${escapeHtml(formatDateTime(draft.updated_at || draft.created_at))}</span><span class="saved-mpl-secondary">${escapeHtml(savedMplCreatedByLabel(draft))}</span></td>
-        <td class="saved-mpl-action-cell">${draft.storage_error ? `<span class="status-tag needs-review" title="${escapeHtml(draft.storage_error)}">Damaged record preserved · restore from backup</span>` : `<button class="btn-table-preview" type="button" onclick="loadSavedMplDraft('${jsString(draft.id)}')">Open MPL</button><button class="btn-secondary table-action-btn" type="button" onclick="duplicateSavedMplDraft('${jsString(draft.id)}')">Copy</button>${window.workdriveSavedActions?.(draft) || ''}${canDelete ? `<button class="btn-mini-danger table-action-btn" type="button" onclick="deleteSavedMplDraft('${jsString(draft.id)}', '${jsString(draft.name || 'Untitled MPL')}')">Delete</button>` : ''}`}</td>
+        <td class="saved-mpl-ship-to"><span title="${escapeHtml(draft.ship_to || '—')}">${escapeHtml(draft.ship_to || '—')}</span></td>
+        <td><strong class="saved-mpl-primary">${escapeHtml(draft.total_pallets ?? '—')} ${Number(draft.total_pallets) === 1 ? 'pallet' : 'pallets'}</strong><span class="saved-mpl-secondary">${escapeHtml(draft.item_count ?? '0')} ${Number(draft.item_count) === 1 ? 'item' : 'items'}</span></td>
+        <td><span class="status-tag ${String(draft.status || 'DRAFT').toUpperCase() === 'APPROVED' ? 'success' : 'needs-review'}">${escapeHtml(String(draft.status || 'DRAFT'))}</span><span class="saved-mpl-secondary" title="Saved by ${escapeHtml(savedMplCreatedByLabel(draft))}" aria-label="${escapeHtml(formatDateTime(draft.updated_at || draft.created_at))}; saved by ${escapeHtml(savedMplCreatedByLabel(draft))}">${escapeHtml(formatDateTime(draft.updated_at || draft.created_at))}</span></td>
+        <td class="saved-mpl-action-cell">${draft.storage_error ? `<span class="status-tag needs-review" title="${escapeHtml(draft.storage_error)}">Damaged record preserved · restore from backup</span>` : `<div class="saved-row-actions"><button class="btn-table-preview" type="button" onclick="loadSavedMplDraft('${jsString(draft.id)}')">Open MPL</button><details class="row-actions"><summary aria-label="More actions for ${escapeHtml(draft.name || 'Untitled MPL')}" title="More actions">⋯</summary><div class="row-action-menu"><button class="btn-secondary table-action-btn" type="button" onclick="duplicateSavedMplDraft('${jsString(draft.id)}')">Copy</button>${window.workdriveSavedActions?.(draft) || ''}${canDelete ? `<button class="btn-mini-danger table-action-btn" type="button" onclick="deleteSavedMplDraft('${jsString(draft.id)}', '${jsString(draft.name || 'Untitled MPL')}')">Delete</button>` : ''}</div></details></div>`}</td>
       </tr>
     `).join('');
   }
@@ -2054,6 +2070,15 @@
 
   function savedMplCreatedByLabel(draft = {}) {
     return draft.created_by || draft.user || draft.saved_by || draft.updated_by || '—';
+  }
+
+  function sortSavedMplList(key, button) {
+    const descending = button.dataset.direction !== 'descending';
+    document.querySelectorAll('.saved-mpl-table th').forEach(th => th.removeAttribute('aria-sort'));
+    button.dataset.direction = descending ? 'descending' : 'ascending';
+    button.closest('th').setAttribute('aria-sort', button.dataset.direction);
+    savedMplDrafts.sort((left, right) => String(left[key] || '').localeCompare(String(right[key] || ''), undefined, {numeric:true}) * (descending ? -1 : 1));
+    renderSavedMplList();
   }
 
   async function deleteSavedMplDraft(draftId, draftName = '') {
@@ -2951,11 +2976,7 @@
     }
   }
 
-  window.addEventListener('popstate', function(event) {
-    const targetRoute = normalizeAppRoute(event.state?.route || getRouteFromHash());
-    applyRouteFromNavigation(targetRoute);
-  });
-
+  // Hash changes cover browser Back/Forward without applying the route twice.
   window.addEventListener('hashchange', function() {
     applyRouteFromNavigation(getRouteFromHash());
   });

@@ -230,9 +230,8 @@
       const type = b2bTemplateGalleryType(template);
       return `<label class="b2b-template-gallery-card ${selected ? 'selected' : ''} ${editing ? 'editing' : ''}">
         <input type="checkbox" ${selected ? 'checked' : ''} onchange="selectB2BGalleryTemplate('${jsString(templateId)}', this.checked)">
-        <span class="b2b-template-gallery-preview b2b-template-gallery-preview-${escapeHtml(type)}" aria-hidden="true"><i></i><b></b><em></em></span>
         <span class="b2b-template-gallery-copy"><small>${escapeHtml(template.customer || 'General')}</small><strong>${escapeHtml(template.name || templateId)}</strong><span>${escapeHtml(b2bTemplateGallerySize(template))} · ${escapeHtml(type === 'case' ? 'Case / pack' : type === 'inner' ? 'Inner pack' : type === 'pallet' ? 'Pallet' : 'Other')}</span></span>
-        <span class="b2b-template-gallery-state">${editing ? 'Editing' : selected ? 'Selected' : 'Select'}</span>
+        <span class="b2b-template-gallery-state">${editing ? (getSelectedB2BProduct() ? 'Editing' : 'Active template') : selected ? 'Selected' : 'Select'}</span>
       </label>`;
     }).join('') : '<div class="b2b-template-gallery-empty">No templates match these filters. Clear one or more filters to see the full catalog.</div>';
     const count = document.getElementById('b2b-template-gallery-count');
@@ -1609,15 +1608,15 @@
     const configurationTitle = document.getElementById('b2b-configuration-title');
     const templateSummary = document.getElementById('b2b-template-summary');
     if (configurationKicker) configurationKicker.textContent = loadedOrder ? 'Order label batch' : galleryMode ? 'Manual label creator' : 'Label configuration';
-    if (configurationTitle) configurationTitle.textContent = loadedOrder ? 'Review this order' : galleryMode ? 'Choose a template, then a product' : 'Choose what to print';
+    if (configurationTitle) configurationTitle.textContent = loadedOrder ? 'Review this order' : galleryMode ? 'Configure Label' : 'Choose what to print';
     if (templateSummary) templateSummary.classList.toggle('hidden', loadedOrder);
     if (overridePanel && galleryMode) {
       overridePanel.open = true;
       const heading = overridePanel.querySelector('summary strong');
       const help = overridePanel.querySelector('summary small');
       const action = overridePanel.querySelector('.b2b-override-action');
-      if (heading) heading.textContent = 'Build a custom label';
-      if (help) help.textContent = 'Choose a template, then select the Product Master configuration to populate the label.';
+      if (heading) heading.textContent = 'Template and product';
+      if (help) help.textContent = 'Select a template and its Product Master configuration.';
       if (action) action.textContent = 'Template gallery';
     }
     renderB2BTemplateGallery();
@@ -1746,6 +1745,7 @@
     if (summary) {
       if (galleryMode && !b2bSelectedTemplateIds.length) summary.textContent = 'Start by choosing a label template from the gallery.';
       else if (!hasCustomer) summary.textContent = 'Start by selecting a customer.';
+      else if (galleryMode && !groups.length) summary.textContent = `No products are configured for ${b2bSelectedCustomer}. Choose another template${hasPermission('admin') ? ' or add a compatible configuration in Product Master' : ''}.`;
       else if (galleryMode && !selectedGroup) summary.textContent = `${b2bSelectedTemplateIds.length} template${b2bSelectedTemplateIds.length === 1 ? '' : 's'} selected. Now choose a product to populate the label.`;
       else if (!selectedGroup) summary.textContent = 'Now select the product or configuration for this customer.';
       else if (!product) summary.textContent = 'Choose the packaging level to load its exact product data and label requirements.';

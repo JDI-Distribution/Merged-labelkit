@@ -58,7 +58,7 @@
     if (!target) return;
     const summary = quality.summary;
     if (quality.pending) { target.textContent = qualityState?.error ? 'Product validation unavailable. Retry after restoring the connection.' : 'Checking product information…'; return; }
-    target.innerHTML = `<strong>${summary.average_score}% average completeness</strong> · ${summary.ready_configurations}/${summary.configurations} ready · ${summary.needs_review_rows} row(s) need review${shown === null ? '' : ` · ${shown} shown`}`;
+    target.innerHTML = `<strong>${summary.configurations} configurations</strong> · ${summary.ready_configurations} ready · ${summary.average_score}% average completeness<br><span>${summary.needs_review_rows} packaging rows need review${shown === null ? '' : ` · ${shown} configurations shown`}. A configuration may contain Each, Inner Pack and Case rows.</span>`;
   }
 
   window.focusNextProductIssue = async () => {
@@ -346,7 +346,7 @@
       group.copies += Number(job.run?.copies || 1) * Math.max(1, Number(job.run?.carton_total || 1));
       if (job.print_selected !== false) group.selected += 1;
     });
-    document.getElementById('workflow-label-summary-body').innerHTML = groups.size ? `<table class="label-summary-table"><thead><tr><th>SKU</th><th>Label type</th><th>Jobs</th><th>Selected</th><th>Estimated copies</th></tr></thead><tbody>${[...groups.values()].map(group => `<tr><td>${escapeHtml(group.sku)}</td><td>${escapeHtml(group.type)}</td><td>${group.jobs}</td><td>${group.selected}</td><td>${group.copies}</td></tr>`).join('')}</tbody></table>` : '<div class="empty-row">Load or select a label job first.</div>';
+    document.getElementById('workflow-label-summary-body').innerHTML = groups.size ? `<table class="label-summary-table workspace-table"><thead><tr><th>SKU</th><th>Label type</th><th>Jobs</th><th>Selected</th><th>Estimated copies</th></tr></thead><tbody>${[...groups.values()].map(group => `<tr><td>${escapeHtml(group.sku)}</td><td>${escapeHtml(group.type)}</td><td>${group.jobs}</td><td>${group.selected}</td><td>${group.copies}</td></tr>`).join('')}</tbody></table>` : '<div class="empty-row">Load or select a label job first.</div>';
     document.getElementById('workflow-label-summary-modal').dataset.scope = scope;
     document.getElementById('workflow-label-summary-modal').classList.add('visible');
   };
@@ -537,7 +537,7 @@
       if (!response.ok) throw new Error(data.detail || 'Could not load this version.');
       const previous = flattenMplForComparison(data.version?.draft || {});
       const current = flattenMplForComparison(activeKeheDocumentDraft);
-      document.getElementById('mpl-version-compare-body').innerHTML = `<table class="version-compare-table"><thead><tr><th>Field</th><th>Selected version</th><th>Current MPL</th></tr></thead><tbody>${Object.keys(current).map(field => `<tr class="${String(previous[field]) !== String(current[field]) ? 'version-change' : ''}"><td>${escapeHtml(field)}</td><td>${escapeHtml(String(previous[field] ?? ''))}</td><td>${escapeHtml(String(current[field] ?? ''))}</td></tr>`).join('')}</tbody></table>`;
+      document.getElementById('mpl-version-compare-body').innerHTML = `<table class="version-compare-table workspace-table"><thead><tr><th>Field</th><th>Selected version</th><th>Current MPL</th></tr></thead><tbody>${Object.keys(current).map(field => `<tr class="${String(previous[field]) !== String(current[field]) ? 'version-change' : ''}"><td>${escapeHtml(field)}</td><td>${escapeHtml(String(previous[field] ?? ''))}</td><td>${escapeHtml(String(current[field] ?? ''))}</td></tr>`).join('')}</tbody></table>`;
       document.getElementById('mpl-version-compare-modal').classList.add('visible');
     } catch (error) { setStatus(`Comparison failed: ${error.message}`, 'error'); }
   };

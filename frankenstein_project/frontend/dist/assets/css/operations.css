@@ -181,7 +181,6 @@ body[data-module="operations"][data-operations-review] #btn-mpl-versions { displ
   color: #ffffff;
   background: var(--operations-accent-deep);
 }
-body[data-module="operations"][data-operations-review] #document-editor-panel .editor-toolbar #btn-operations-review-top,
 body[data-module="operations"][data-operations-review] #document-editor-panel .editor-toolbar #btn-operations-review-back {
   display: inline-flex !important;
   background: var(--operations-accent-deep);

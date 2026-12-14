@@ -4,6 +4,7 @@
   let endpoint = null, opening = false, visible = false, epoch = 0, phase = 'starting';
   let state = null, available = false, loading = null, lastRefresh = 0, receipt = '';
   const choice = el('michaels-batch-choice');
+  const choiceParent = choice.parentElement;
   let choiceBatches = [], choiceBusy = false;
   const total = () => Number(el('michaels-weekly-total').value);
 
@@ -148,7 +149,13 @@
       select.hidden = el('michaels-batch-select-label').hidden = choiceBatches.length < 2;
       el('michaels-batch-clear-confirm').checked = false;
       el('michaels-batch-choice-error').hidden = true;
-      phase = 'choosing'; draw(); drawChoice(); choice.showModal();
+      phase = 'choosing'; draw(); drawChoice();
+      const empty = !choiceBatches.length;
+      choice.classList.toggle('batch-setup-inline', empty);
+      el('michaels-batch-continue').hidden = empty;
+      choice.querySelector('h2').textContent = empty ? 'Start a new batch' : 'Continue or start fresh?';
+      if (empty) el('michaels-weekly').before(choice); else choiceParent.appendChild(choice);
+      if (empty) choice.show(); else choice.showModal();
     } catch (error) {
       if (generation !== epoch) return;
       phase = 'failed'; status('Could not open saved batches: '+error.message,true); draw();

@@ -19,6 +19,11 @@ async function openReport(page,state){
  await expect(page.locator('#match-table-body tr')).toHaveCount(6);
 }
 const values=(page,column)=>page.locator('#match-table-body .report-col-'+column).allTextContents();
+async function home(page) {
+ const button=page.locator('[data-workspace="home"]');
+ if(!await button.isVisible())await page.locator('#workspace-menu-toggle').click();
+ await button.click();
+}
 
 test('report filters, natural sorting, serials and CSV follow the same view',async({page})=>{
  const state=reportState();await openReport(page,state);
@@ -72,10 +77,10 @@ test('report controls fit mobile and reset when leaving Michaels',async({page},i
  expect(await page.locator('#michaels-report-controls').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
  expect(await page.locator('#michaels-report-controls').evaluate(node=>node.getBoundingClientRect().bottom<=node.closest('#match-panel').getBoundingClientRect().bottom)).toBe(true);
  await page.locator('#match-panel').screenshot({path:info.outputPath('report-filters-mobile.png')});
- await page.locator('[data-workspace="home"]').click();
+ await home(page);
  await page.locator('.kit-choice-btn').filter({hasText:'KeHE'}).click();
  await expect(page.locator('#michaels-report-controls')).toBeHidden();
- await page.locator('[data-workspace="home"]').click();
+ await home(page);
  await page.locator('.michaels-choice').click();await page.locator('#michaels-batch-fresh').click();
  await expect(page.locator('#michaels-report-status')).toHaveValue('');
  await expect(page.locator('#michaels-report-count')).toHaveText('Showing 6 of 6 rows');

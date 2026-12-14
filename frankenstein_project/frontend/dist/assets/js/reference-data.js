@@ -381,7 +381,7 @@
             const cfg = MPL_TEMPLATE_CONFIG[id];
             const selected = id === templateId;
             return `
-              <button class="mpl-template-option${selected ? ' selected' : ''}" type="button" role="radio" aria-checked="${selected ? 'true' : 'false'}" onclick="setMplTemplate(${mplIndex}, '${id}')">
+              <button class="mpl-template-option${selected ? ' selected' : ''}" type="button" role="radio" title="${escapeHtml(cfg.description)}" aria-checked="${selected ? 'true' : 'false'}" onclick="setMplTemplate(${mplIndex}, '${id}')">
                 <span>${escapeHtml(cfg.label)}</span>
                 <small>${escapeHtml(cfg.description)}</small>
               </button>`;
@@ -418,7 +418,7 @@
     }
     const brandId = mplBrandId(mpl);
     return `
-      <div class="mpl-brand-picker">
+      <div class="mpl-brand-picker" title="Branding and ship-from text are separate from the customer layout and can be changed at any time.">
         <div>
           <div class="mpl-template-picker-kicker">Supplier Brand</div>
           <div class="mpl-template-picker-title">Choose the MPL color scheme</div>
@@ -1082,9 +1082,10 @@
                   <span>GTIN: ${escapeHtml(sharedRow.gtin || 'Not set')} · ${sharedRow.is_active ? 'In Use' : 'Inactive'}</span>
                 </span>
                 <span class="mpl-product-group-meta">${escapeHtml(primaryRow.storefront || 'No storefront')} · Outermost: ${escapeHtml(outermostLabel)} · ${escapeHtml(verification)} <span class="product-quality-badge ${qualityState}" title="${escapeHtml((groupQuality.issues || []).map(issue => issue.message).join(' · ') || 'Complete')}">${groupQuality.score}% complete</span></span>
-                <span class="mpl-product-group-summary"><span>${escapeHtml(groupSummary)}</span><span class="product-capability-strip">${capabilityBadges}</span><span class="product-level-strip">${levelBadges}</span></span>
+                <span class="mpl-product-group-summary"><span>${escapeHtml(groupSummary)}</span></span>
                 <span class="mpl-product-group-action">Review &amp; edit</span>
               </button>
+              <details class="product-issues"><summary>${(groupQuality.issues || []).length ? `${groupQuality.issues.length} review issue${groupQuality.issues.length === 1 ? '' : 's'}` : 'Packaging and readiness details'}</summary><span class="product-capability-strip">${capabilityBadges}</span><span class="product-level-strip">${levelBadges}</span>${(groupQuality.issues || []).length ? `<ul>${groupQuality.issues.map(issue => `<li>${escapeHtml(issue.message)}</li>`).join('')}</ul>` : ''}</details>
             </div>
           </td>
         </tr>`;
