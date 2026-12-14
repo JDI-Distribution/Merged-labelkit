@@ -724,8 +724,8 @@ test('Custom Packing List opens its editor and exposes pallet review only when a
   await page.getByRole('button', { name: 'Create Packing List Without an Order' }).click();
   await expect(page).toHaveURL(/operations\/document-editor/);
   await expect(page.locator('#operations-sales-order-number')).not.toHaveAttribute('required', '');
-  await expect(page.locator('#btn-operations-review-top')).toHaveText('Approve Packing List & Ti-Hi');
-  await expect(page.locator('#btn-operations-review-top')).toHaveCSS('background-color', 'rgb(33, 79, 75)');
+  await expect(page.locator('#btn-operations-review-continue')).toHaveText('Approve Packing List & Ti-Hi');
+  await expect(page.locator('#btn-operations-review-continue')).toHaveCSS('background-color', 'rgb(23, 50, 74)');
   await page.locator('#btn-operations-review-back').click();
   await expect(page).toHaveURL(/operations\/packing/);
   await expect(page.locator('.operations-file-row')).toHaveCount(0);
