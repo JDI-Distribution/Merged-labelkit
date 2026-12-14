@@ -84,6 +84,9 @@
   function open(nextRows, action) {
     rows = nextRows; mode = action;
     modal().classList.toggle('workdrive-history-page', action === 'history');
+    modal().setAttribute('role', action === 'history' ? 'region' : 'dialog');
+    if (action === 'history') modal().removeAttribute('aria-modal');
+    else modal().setAttribute('aria-modal', 'true');
     document.getElementById('workdrive-remove-confirm').checked = false;
     document.getElementById('workdrive-title').textContent = action === 'history' ? 'WorkDrive Transfers' : action === 'move' ? 'Move generated packing lists to WorkDrive' : 'Save generated files to WorkDrive';
     modal().classList.add('visible');
@@ -211,6 +214,8 @@
   window.workdriveResumeMove = index => {
     rows = [rows[index]]; mode = 'move';
     modal().classList.remove('workdrive-history-page');
+    modal().setAttribute('role', 'dialog');
+    modal().setAttribute('aria-modal', 'true');
     document.getElementById('workdrive-title').textContent = 'Move generated packing lists to WorkDrive';
     document.getElementById('workdrive-remove-confirm').checked = false;
     message('Resume this move using its existing transfer. App cleanup runs only after file verification.');

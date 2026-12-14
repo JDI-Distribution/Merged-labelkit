@@ -19,6 +19,7 @@ test('logo, navigation and browser Back remain available in full-page work surfa
   await expect(page.locator('#saved-mpl-modal')).toBeVisible();
   await page.locator('[data-workspace="transfers"]').click();
   await expect(page.locator('#workdrive-title')).toHaveText('WorkDrive Transfers');
+  await expect(page.locator('#workdrive-dialog')).toHaveAttribute('role','region');
   await expect(page.getByRole('link',{name:'Open in WorkDrive',exact:true})).toHaveAttribute('href',transfers[0].url);
   await page.goBack();
   await expect(page.locator('#saved-mpl-modal')).toBeVisible();
