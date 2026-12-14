@@ -82,6 +82,7 @@ class AnalyticsSettings:
             customer_email_column=email_column,
             order_detail_columns={
                 "storefront": "Storefront",
+                "standardized_storefront": "Standardized Storefront",
                 "email_id": email_column,
                 "billing_customer_name": "Billing Customer Name",
                 "bill_to_phone": "Bill To Phone",

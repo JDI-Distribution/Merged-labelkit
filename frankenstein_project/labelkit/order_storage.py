@@ -19,11 +19,24 @@ def named(client, parent, name):
     return matches[0] if matches else None
 
 
-def order_folder(repo, client, number):
+def folder_name(number, storage):
+    if not isinstance(storage, dict) or storage.get("brand") not in {"BA", "BG"}:
+        raise HTTPException(400, f"{number}: choose BA for Bakell or BG for Brew Glitter.")
+    storefront = str(storage.get("storefront") or "").strip()
+    storefront = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', '_', storefront)
+    storefront = re.sub(r'\s+', '_', storefront).strip(' ._')
+    if not storefront:
+        raise HTTPException(400, f"{number}: a storefront name is required before saving.")
+    name = f"{storage['brand']}_{number}_{storefront}"
+    if len(name) > 200:
+        raise HTTPException(400, f"{number}: shorten the storefront name; WorkDrive folder names support at most 200 characters.")
+    return name
+
+
+def order_folder(repo, client, name):
     parent = client.info(wd.ORDER_FOLDER)
     if not parent.get("is_folder") or parent.get("parent_id") != wd.ROOT_FOLDER:
         raise HTTPException(409, "Order Documents is no longer under JDI Label Kit.")
-    name = "SO_" + number
     folder = named(client, wd.ORDER_FOLDER, name)
     if folder is None:
         key = wd.sha(("order-folder:" + wd.ORDER_FOLDER + name.casefold()).encode())
@@ -104,11 +117,13 @@ def prepare(repo, client, manifest, uploads, actor, batch):
         files = approved_files(manifest, uploads)
     except (ValueError, TypeError) as error:
         raise HTTPException(400, str(error)) from error
+    # Validate all destination names before creating any remote folder.
+    names = {order['order_number']:folder_name(order['order_number'], order.get('storage')) for order in manifest['orders']}
     folders, transfers = {}, []
     for number, name, data in files:
         if number not in folders:
-            folders[number] = order_folder(repo, client, number)
-        source = dict(type="orderfile", batch=batch, order_number=number, order_folder=folders[number])
+            folders[number] = order_folder(repo, client, names[number])
+        source = dict(type="orderfile", batch=batch, order_number=number, order_folder=folders[number], order_folder_name=names[number])
         # Existing generated-file identity validation and byte staging remain authoritative.
         item = wd.prepare(repo, io.BytesIO(data), "labels", number, name, "", actor, ".pdf", source)
         revision, value = repo.get(item["id"])

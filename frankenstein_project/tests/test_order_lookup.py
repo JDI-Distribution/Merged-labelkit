@@ -318,7 +318,9 @@ class AnalyticsOrderInstanceTests(unittest.TestCase):
         self.assertEqual("product_master", product_match["source"])
 
     def test_order_email_is_exposed_as_email_id(self):
-        details = _analytics_order_details([{"Email": "orders@decopac.com"}])
+        details = _analytics_order_details([{"Email": "orders@decopac.com", "Storefront":"BAKELL.COM", "Standardized Storefront":"Michaels"}])
+        self.assertEqual(details["storefront"], "BAKELL.COM")
+        self.assertEqual(details["standardized_storefront"], "Michaels")
 
         self.assertEqual("orders@decopac.com", details["email_id"])
 

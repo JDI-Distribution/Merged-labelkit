@@ -235,12 +235,19 @@
       shipTo: { address: mpl.ship_to || '' }, billTo: { address: mpl.bill_to || '' }, shipFrom: { address: mpl.supplier_info || '' },
     }, draft);
   }
+  function orderStorageDetails(details = {}) {
+    const raw = String(details.storefront || '').trim();
+    const bakell = /bakell/i.test(raw), brewglitter = /brew[\s._-]*glitter/i.test(raw);
+    return {storefront:String(details.standardized_storefront || raw).trim(), raw_storefront:raw,
+      brand:bakell !== brewglitter ? (bakell ? 'BA' : 'BG') : ''};
+  }
   function initializeReviewedOrder(payload, context, draft) {
     const mpl = draft.packing_lists?.[0] || {};
     const productMaster = JSON.parse(JSON.stringify(draft.reviewed_product_master || mplProductMasterRows));
     orderDocumentsState.reviewedOrder = {
       id: `${payload.sales_order_number || 'manual'}:${payload.source?.ecomdash_id || ''}`,
       revision: 0, context,
+      storage: orderStorageDetails(payload.order_details),
       fields: { po_number: b2bRunFields.po_number || mpl.customer_po_number || '',
         ship_date: mpl.est_ship_date || b2bRunFields.ship_date || '',
         ship_to: mpl.ship_to || context.shipTo?.address || '', bill_to: mpl.bill_to || context.billTo?.address || '',

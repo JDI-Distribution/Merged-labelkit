@@ -202,7 +202,8 @@ function approvedWorkspaceDocuments() {
       files.push({index:orders.reduce((sum,row)=>sum+row.files.length,0)+files.length,name:output.name || `${kind}.pdf`});
       form.append('files',output.blob,output.name || `${kind}.pdf`);
     }
-    orders.push({order_number:entry.number,record_id:data.state.ecomdashId,files,reviewed_order:data.state.reviewedOrder});
+    orders.push({order_number:entry.number,record_id:data.state.ecomdashId,files,reviewed_order:data.state.reviewedOrder,
+      storage:data.state.reviewedOrder?.storage || orderStorageDetails(data.state.payload?.order_details)});
   }
   form.append('manifest',JSON.stringify({order_numbers:workspaceOrders.entries.map(entry=>entry.number),skipped:workspaceOrders.entries.filter(entry=>entry.skip).map(entry=>entry.number),orders}));
   return form;

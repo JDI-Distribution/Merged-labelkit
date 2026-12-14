@@ -9,11 +9,21 @@ explicit new revision, with no silent overwrite.
 
 ## Order Documents
 
-Order Documents saves approved output files under `Order Documents/SO_<order number>/`
+Order Documents saves approved output files under
+`Order Documents/BA_<order number>_<storefront>/` for Bakell or
+`Order Documents/BG_<order number>_<storefront>/` for Brew Glitter,
 using the generated filenames. The destination is `ujvvh9cb08e009fe5496da36dd80e4552b89d`,
 under the existing JDI Label Kit parent. The approved-order ZIP download remains
 available. WorkDrive receives individual PDFs; PDF parts inside label ZIPs are
 expanded. Editable order inputs and drafts are not uploaded by this action.
+
+The storefront is always required. Analytics `Standardized Storefront` is preferred
+over raw `Storefront`. A raw storefront identifying only Bakell selects BA; one
+identifying only Brew Glitter selects BG. Shared marketplaces mentioning both
+brands require the user to choose BA/BG. Missing storefronts require input before
+saving. These choices are reused within the current tab; fresh Analytics values
+take precedence. Spaces become underscores in folder names. Existing folders are
+not renamed or moved by this naming change.
 
 Both the batch Save approved orders action and individual generated order-file
 Save actions use the order folder. Existing manual documents without an order

@@ -4,6 +4,16 @@ const transfer = (source, reference='000123') => ({id:source==='B'?'b'.repeat(64
   state:'prepared', kind:'packinglist', filename:`Packinglist_${reference}_User_2026-12-14.pdf`, reference,
   actor:{name:'Warehouse User',email:'warehouse@example.test'},created_at:'2026-12-14T12:00:00-08:00'});
 
+test('Analytics standardized storefront wins and shared marketplaces require a brand choice',async({page})=>{
+ await page.goto('/#operations');
+ const names=await page.evaluate(()=>[
+  orderStorageDetails({storefront:'BAKELL.COM',standardized_storefront:'Michaels'}),
+  orderStorageDetails({storefront:'BrewGlitter.com',standardized_storefront:'Brewglitter'}),
+  orderStorageDetails({storefront:'Bakell.com / Brewglitter.com on Amazon',standardized_storefront:'Amazon'}),
+ ]);
+ expect(names.map(item=>[item.brand,item.storefront])).toEqual([['BA','Michaels'],['BG','Brewglitter'],['','Amazon']]);
+});
+
 test('order-file duplicate choices are explicit and submitted with the reviewed existing file',async({page})=>{
  const calls=[],existing={id:'remote1',name:'packing.pdf',modified:'1'};
  const value={...transfer(null),kind:'orderfile',filename:'packing.pdf',source:{order_number:'QA-10482'},existing};
@@ -14,7 +24,7 @@ test('order-file duplicate choices are explicit and submitted with the reviewed 
   return route.fulfill({json:{...value,state:'saved',file_id:'remote2',filename:'packing_1.pdf',simulated:true}});
  });
  await page.goto('/#operations');
- await page.evaluate(()=>{approvedWorkspaceDocuments=()=>new FormData();workdriveOrderDocuments();});
+ await page.evaluate(()=>{approvedWorkspaceDocuments=()=>{const form=new FormData();form.set('manifest',JSON.stringify({orders:[{order_number:'QA-10482',storage:{brand:'BA',storefront:'QA Storefront'}}]}));return form;};workdriveOrderDocuments();});
  await expect(page.locator('#workdrive-items')).toContainText('packing.pdf already exists');
  await page.locator('#workdrive-run').click();
  expect(calls).toHaveLength(0);
@@ -38,6 +48,13 @@ test('individual order output saves to its order folder instead of the legacy la
   await recordGeneratedOutput('operations-mpl',{scope:'operations',blob:new Blob(['QA PDF']),name:'packing.pdf',labelType:'Packing list'});
   await workdriveGenerated('operations-mpl');
  });
+ await expect(page.locator('#workdrive-message')).toContainText('Every order folder includes its storefront');
+ await expect(page.locator('#workdrive-run')).toBeDisabled();
+ await page.locator('[data-order-brand="0"]').selectOption('BA');
+ await page.locator('[data-order-storefront="0"]').fill('QA Storefront');
+ await expect(page.locator('[data-order-folder-preview="0"]')).toContainText('BA_QA-10482_QA_Storefront');
+ await page.locator('#workdrive-run').click();
+ await expect.poll(()=>prepared || '').toContain('QA Storefront');
  expect(prepared).toContain('QA-10482');expect(prepared).toContain('packing.pdf');
  await expect(page.locator('#workdrive-message')).toContainText('Order Documents');
 });

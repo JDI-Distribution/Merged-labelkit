@@ -2,6 +2,10 @@
 (() => {
   const selection = new Set();
   let visible = [], rows = [], busy = false, localTest = false, mode = 'save';
+  let pendingOrderForm = null, pendingOrderNames = [];
+  const orderNames = new Map();
+  const orderNameKey = order => `${order.order_number}|${order.record_id || order.reviewed_order?.id || ''}`;
+  const orderFolderPreview = item => `${item.brand || 'BA/BG'}_${item.order_number}_${String(item.storefront || 'Storefront').trim().replace(/[\\/:*?"<>|\x00-\x1f]+/g,'_').replace(/\s+/g,'_').replace(/^[ ._]+|[ ._]+$/g,'')}`;
   const escape = value => window.escapeHtml(String(value ?? ''));
   const api = (path, payload) => window.LabelKitAPI.json('/api/workdrive' + path, payload === undefined ? {} : {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
@@ -20,6 +24,20 @@
     if (all) { all.checked = !!visible.length && visible.every(id => selection.has(id)); all.indeterminate = visible.some(id => selection.has(id)) && !all.checked; }
   };
   function render() {
+    if (mode === 'order_details') {
+      document.getElementById('workdrive-items').innerHTML = pendingOrderNames.map((item,index) => `<article class="workdrive-item">
+        <strong>Order ${escape(item.order_number)}</strong>
+        ${item.raw_storefront ? `<p>Analytics storefront: ${escape(item.raw_storefront)}</p>` : ''}
+        <label>Brand — ${escape(item.order_number)}<select data-order-brand="${index}"><option value="">Choose BA or BG</option><option value="BA" ${item.brand === 'BA' ? 'selected' : ''}>BA — Bakell</option><option value="BG" ${item.brand === 'BG' ? 'selected' : ''}>BG — Brew Glitter</option></select></label>
+        <label>Storefront — ${escape(item.order_number)}<input data-order-storefront="${index}" value="${escape(item.storefront || '')}" required maxlength="${196 - item.order_number.length}"></label>
+        <small data-order-folder-preview="${index}">Folder: ${escape(orderFolderPreview(item))}</small>
+      </article>`).join('');
+      document.getElementById('workdrive-run').textContent = 'Continue';
+      document.getElementById('workdrive-run').disabled = !pendingOrderNames.every(item => item.brand && item.storefront?.trim());
+      document.getElementById('workdrive-close').disabled = false;
+      document.getElementById('workdrive-removal').hidden = true;
+      return;
+    }
     document.getElementById('workdrive-items').innerHTML = rows.map((row, index) => {
       const value = row.transfer;
       const destination = value?.simulated ? 'local test storage' : 'WorkDrive';
@@ -39,7 +57,7 @@
         <p>Choose how to save this file in the existing order folder.</p>
         ${[['overwrite','Overwrite (save a new WorkDrive version)'],['keep_both','Keep both (_1, _2, _3…)'],['skip','Skip this file']].map(([choice,label]) => `<label><input type="radio" name="workdrive-conflict-${index}" data-workdrive-choice="${index}" value="${choice}" ${row.choice === choice ? 'checked' : ''} ${busy ? 'disabled' : ''}> ${label}</label>`).join('')}</fieldset>` : '';
       return `<article class="workdrive-item">
-        <strong>${escape(value?.filename || row.name)}</strong>${value?.source?.order_number ? `<small>Order Documents / SO_${escape(value.source.order_number)}</small>` : ''}<p role="status">${escape(status)}</p>
+        <strong>${escape(value?.filename || row.name)}</strong>${value?.source?.order_number ? `<small>Order Documents / ${escape(value.source.order_folder_name || 'SO_' + value.source.order_number)}</small>` : ''}<p role="status">${escape(status)}</p>
         ${link ? `<a class="btn-secondary" href="${escape(link)}" target="_blank" rel="noopener">${label}</a>` : ''}
         ${review}${conflict}${resume}</article>`;
     }).join('');
@@ -69,12 +87,29 @@
     await prepareOrderForm(form);
   };
   async function prepareOrderForm(form) {
+    const manifest = JSON.parse(form.get('manifest'));
+    pendingOrderNames = manifest.orders.map(order => {
+      const source = order.storage || order.reviewed_order?.storage || {}, remembered = orderNames.get(orderNameKey(order)) || {};
+      return {...source, order_number:order.order_number, brand:source.brand || remembered.brand || '', storefront:source.storefront || remembered.storefront || ''};
+    });
+    if (pendingOrderNames.some(item => !item.brand || !item.storefront?.trim())) {
+      pendingOrderForm = form;
+      open([], 'order_details');
+      message('Every order folder includes its storefront. Choose BA or BG when the Analytics brand is ambiguous, and enter a storefront if it is missing.');
+      render(); return;
+    }
+    manifest.orders.forEach((order,index) => { order.storage = pendingOrderNames[index]; });
+    form.set('manifest', JSON.stringify(manifest));
+    await stageOrderForm(form);
+  }
+  async function stageOrderForm(form) {
     form.append('batch', crypto.randomUUID());
     open([], 'orders'); busy = true; render();
     try {
       await ready();
       const result = await window.LabelKitAPI.json('/api/workdrive/orders/prepare', {method:'POST', body:form}, 0);
       rows = result.transfers.map(transfer => ({transfer, name:transfer.filename, existing:transfer.existing, reviewRequired:false}));
+      JSON.parse(form.get('manifest')).orders.forEach(order => orderNames.set(orderNameKey(order), order.storage));
       message('Save the approved files in Order Documents, in a separate folder for each order. Choose Overwrite, Keep both, or Skip for files that already exist.');
     } catch (error) { message(error.message); }
     finally { busy = false; render(); }
@@ -124,6 +159,7 @@
       form.append('files', output.blob, output.name || 'document.pdf');
       form.append('manifest', JSON.stringify({order_numbers:[reference], orders:[{
         order_number:reference, files:[{index:0, name:output.name || 'document.pdf'}],
+        record_id:snapshot.reviewed_order?.id || '', storage:snapshot.reviewed_order?.storage,
       }]}));
       return prepareOrderForm(form);
     }
@@ -164,6 +200,14 @@
   };
   async function run() {
     if (busy) return;
+    if (mode === 'order_details') {
+      if (!pendingOrderNames.every(item => item.brand && item.storefront?.trim())) return;
+      const form = pendingOrderForm, manifest = JSON.parse(form.get('manifest'));
+      manifest.orders.forEach((order,index) => { order.storage = pendingOrderNames[index]; });
+      form.set('manifest', JSON.stringify(manifest));
+      pendingOrderForm = null;
+      return stageOrderForm(form);
+    }
     if (mode === 'move' && !document.getElementById('workdrive-remove-confirm').checked) {
       message('Confirm removal of the app entries and their version history after verification.'); return;
     }
@@ -209,7 +253,16 @@
   }
   document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('workdrive-run').addEventListener('click', run);
-    document.getElementById('workdrive-close').addEventListener('click', () => { if (!busy) modal().classList.remove('visible'); });
+    document.getElementById('workdrive-close').addEventListener('click', () => { if (!busy) { modal().classList.remove('visible'); pendingOrderForm = null; pendingOrderNames = []; } });
+    const updateOrderName = event => {
+      const index = event.target.dataset.orderBrand ?? event.target.dataset.orderStorefront;
+      if (index === undefined || mode !== 'order_details') return;
+      pendingOrderNames[Number(index)][event.target.dataset.orderBrand !== undefined ? 'brand' : 'storefront'] = event.target.value;
+      document.querySelector(`[data-order-folder-preview="${index}"]`).textContent = 'Folder: ' + orderFolderPreview(pendingOrderNames[Number(index)]);
+      document.getElementById('workdrive-run').disabled = !pendingOrderNames.every(item => item.brand && item.storefront?.trim());
+    };
+    document.getElementById('workdrive-items').addEventListener('input', updateOrderName);
+    document.getElementById('workdrive-items').addEventListener('change', updateOrderName);
     document.getElementById('workdrive-items').addEventListener('change', event => {
       if (event.target.matches('[data-workdrive-reviewed]')) rows[Number(event.target.dataset.workdriveReviewed)].reviewed = event.target.checked;
       if (event.target.matches('[data-workdrive-choice]')) rows[Number(event.target.dataset.workdriveChoice)].choice = event.target.value;

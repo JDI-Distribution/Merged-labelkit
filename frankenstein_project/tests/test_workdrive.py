@@ -30,7 +30,7 @@ class OrderStorageTests(unittest.TestCase):
         self.repo = wd.Repository(root=self.temp.name)
         self.drive = LocalDrive(root=self.repo.root / 'drive')
         self.actor = dict(user_id='order-test', name='QA user')
-        self.manifest = dict(order_numbers=['QA-10482'], skipped=[], orders=[dict(order_number='QA-10482', files=[dict(index=0, name='packing.pdf')])])
+        self.manifest = dict(order_numbers=['QA-10482'], skipped=[], orders=[dict(order_number='QA-10482', storage=dict(brand='BA',storefront='QA Storefront'), files=[dict(index=0, name='packing.pdf')])])
 
     def pdf(self, text):
         with pymupdf.open() as doc:
@@ -51,7 +51,7 @@ class OrderStorageTests(unittest.TestCase):
         value = self.prepare(data)[0]
         result = self.save(value)
         folder = self.drive.info(value['folder'])
-        self.assertEqual((folder['name'], folder['parent_id']), ('SO_QA-10482',wd.ORDER_FOLDER))
+        self.assertEqual((folder['name'], folder['parent_id']), ('BA_QA-10482_QA_Storefront',wd.ORDER_FOLDER))
         self.assertEqual(self.drive.path(result['file_id']).read_bytes(), data)
         self.assertEqual(self.drive.info(result['file_id'])['name'], 'packing.pdf')
 
@@ -128,6 +128,19 @@ class OrderStorageTests(unittest.TestCase):
             self.assertEqual(len(self.prepare()),1)
             self.assertEqual(len(self.prepare()),1)
             self.assertEqual(create.call_count,1)
+
+    def test_order_folders_always_require_brand_and_storefront(self):
+        for storage in [{},dict(brand='BA'),dict(brand='invalid',storefront='Amazon'),dict(brand='BG',storefront='  ')]:
+            with self.subTest(storage=storage):
+                self.manifest['orders'][0]['storage']=storage
+                with self.assertRaises(HTTPException):
+                    self.prepare()
+                self.assertEqual(list(self.drive.files(wd.ORDER_FOLDER)),[])
+
+    def test_standard_storefront_is_part_of_both_brand_folder_names(self):
+        for brand,storefront,expected in [('BA','Michaels','BA_12345_Michaels'),('BG','Brewglitter','BG_12345_Brewglitter'),('BG','Amazon.ca','BG_12345_Amazon.ca'),('BA','Fancy Sprinkles','BA_12345_Fancy_Sprinkles')]:
+            with self.subTest(brand=brand,storefront=storefront):
+                self.assertEqual(order_storage.folder_name('12345',dict(brand=brand,storefront=storefront)),expected)
 
 
 class FakeDrive:
