@@ -41,6 +41,7 @@ COPY --from=wheels /wheels /wheels
 RUN python -m pip install --no-cache-dir --no-compile /wheels/* && rm -rf /wheels
 
 COPY --chown=labelkit:labelkit frankenstein_project/ ./
+RUN mkdir -p /app/.local && chown labelkit:labelkit /app/.local
 
 EXPOSE 9000
 
