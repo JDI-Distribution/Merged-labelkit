@@ -2479,11 +2479,13 @@
       return;
     }
     try {
+      const route = normalizeAppRoute(getRouteFromHash());
       const tableName = table === 'all' ? '' : table;
       const url = tableName ? `/api/kehe/audit-log?table=${encodeURIComponent(tableName)}&limit=300` : '/api/kehe/audit-log?limit=300';
       const res = await fetch(url, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || 'Could not load change history.');
+      if (normalizeAppRoute(getRouteFromHash()) !== route) return;
       renderKeheAuditHistory(Array.isArray(data.entries) ? data.entries : []);
       document.getElementById('audit-history-modal').classList.add('visible');
     } catch (err) {
@@ -3610,7 +3612,7 @@
     return window.LabelKitGenerationProgress.waitForJob(resultId, {
       getStatus: id => window.LabelKitAPI.json(`/results/${encodeURIComponent(id)}/status`, {}, 0),
       onUpdate: data => {
-        if (data.report && (selectedKit !== 'michaels' || !window.LabelKitMichaelsSessions.hasReport())) renderReport(data.report);
+        if (data.report && selectedKit && (selectedKit !== 'michaels' || !window.LabelKitMichaelsSessions.hasReport())) renderReport(data.report);
         setStatus(data.detail || 'Still generating...', 'info');
         window.LabelKitGenerationProgress.update(data.detail, resultId);
         if (selectedKit === 'michaels') window.LabelKitMichaelsSessions.update();

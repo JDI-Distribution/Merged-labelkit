@@ -1,6 +1,7 @@
 /* Product Master and Customer Directory workspace logic. */
   function createReferenceTable({ endpoint, label, getRows, setRows, normalizeRows, normalizeSavedRows = normalizeRows, loadLocal, saveLocal, render, migrate = () => false, mergeMessage }) {
     let revision = null, saving = false, pending = false, timer = null, inFlight = null, finish = null;
+    let lastSaveSucceeded = true;
     const debounced = () => { clearTimeout(timer); timer = setTimeout(save, 500); };
     async function load() {
       const localRows = allowLocalFallback() ? loadLocal() : [];
@@ -33,6 +34,7 @@
       inFlight = new Promise(resolve => { finish = resolve; });
       pending = false;
       const rows = getRows();
+      let saved = false;
       try {
         const payload = await window.LabelKitAPI.json(endpoint, {
           method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -45,6 +47,7 @@
           render();
           setStatus(mergeMessage, 'info');
         }
+        saved = true;
         return true;
       } catch (err) {
         pending = false;
@@ -53,17 +56,18 @@
       } finally {
         saveLocal();
         saving = false;
-        finish(); inFlight = null;
+        lastSaveSucceeded = saved;
+        finish(saved); inFlight = null;
         if (pending) debounced();
       }
     }
     async function flush(force = false) {
-      let needed = force || !!timer || pending;
+      let needed = force || !!timer || pending || !lastSaveSucceeded;
       clearTimeout(timer); timer = null;
-      if (inFlight) await inFlight;
+      const earlierSaved = inFlight ? await inFlight : true;
       needed ||= !!timer || pending;
       clearTimeout(timer); timer = null;
-      return needed ? save() : !!revision;
+      return needed ? save() : earlierSaved && !!revision;
     }
     return { load, save, debounced, flush };
   }
@@ -873,6 +877,15 @@
     window.renderWorkspaceOrderNavigation?.();
   }
 
+  async function finishMplProductEditor() {
+    const button = document.getElementById('mpl-product-editor-done');
+    button.disabled = true;
+    const saved = await productMasterTable.flush();
+    button.disabled = false;
+    if (saved) closeMplProductEditor();
+    else document.getElementById('mpl-product-order-error').textContent = 'Product Master was not saved. Keep this editor open and retry Done.';
+  }
+
   function deleteMplProductConfiguration() {
     if (!hasPermission('table_crud') || !mplProductEditorGroupKey) return;
     const indexes = mplProductEntriesForGroup(mplProductEditorGroupKey).map(entry => entry.index).sort((a, b) => b - a);
@@ -900,7 +913,7 @@
     if (done) {
       done.textContent = inline ? (inline.saved ? 'Retry order update' : 'Save & update order') : 'Done';
       done.disabled = !!inline?.busy;
-      done.onclick = inline ? saveOperationsNewProduct : closeMplProductEditor;
+      done.onclick = inline ? saveOperationsNewProduct : finishMplProductEditor;
     }
     const eachEntry = mplProductLevelEntry(entries, 'Each') || entries[0];
     const outermost = mplProductOutermostEntry(entries) || eachEntry;
@@ -1603,6 +1616,14 @@
     renderMplDirectoryEditor();
   }
 
+  async function finishMplDirectoryEditing(button) {
+    button.disabled = true;
+    const saved = await directoryTable.flush();
+    button.disabled = false;
+    if (saved) viewMplDirectoryRecord();
+    else button.textContent = 'Save failed — retry Done editing';
+  }
+
   function directoryRecordInitials(row) {
     const words = String(row.name || row.storefront || 'Address').trim().split(/\s+/).filter(Boolean);
     return words.slice(0, 2).map(word => word[0]).join('').toUpperCase() || 'AD';
@@ -1673,7 +1694,7 @@
       ${canEdit && !isDefaultOrigin ? `<button class="btn-mini-danger" type="button" onclick="deleteMplDirectoryRow(${index})">Delete address</button>` : '<span></span>'}
       <div class="directory-record-footer-actions">
         <button class="btn-secondary" type="button" onclick="closeMplDirectoryEditor()">Close</button>
-        <button class="btn-generate" type="button" onclick="viewMplDirectoryRecord()">Done editing</button>
+        <button class="btn-generate" type="button" onclick="finishMplDirectoryEditing(this)">Done editing</button>
       </div>`;
     body.innerHTML = `<div class="master-record-form-stack">
       <section class="master-address-card">

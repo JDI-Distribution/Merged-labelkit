@@ -44,6 +44,50 @@ test('explicit table flush waits for an earlier save and writes the latest edit 
   assert.equal(requests[1].rows[0].value, 'latest');
 });
 
+test('editor Done waits for pending saves and stays open on failure', async () => {
+  const ctx = load(['reference-data.js']);
+  const button = { disabled: false }, error = { textContent: '' };
+  let finish, closed = 0;
+  Object.assign(ctx, {
+    document: { getElementById: id => id === 'mpl-product-order-error' ? error : button },
+    closeMplProductEditor: () => closed++, viewMplDirectoryRecord: () => closed++,
+    flushForTest: () => new Promise(resolve => { finish = resolve; }),
+  });
+  vm.runInContext('productMasterTable.flush = directoryTable.flush = flushForTest', ctx);
+  for (const action of [() => ctx.finishMplProductEditor(), () => ctx.finishMplDirectoryEditing(button)]) {
+    const before = closed, failed = action();
+    assert.equal(button.disabled, true);
+    assert.equal(closed, before);
+    finish(false); await failed;
+    assert.equal(closed, before);
+    assert.equal(button.disabled, false);
+    const retry = action(); finish(true); await retry;
+    assert.equal(closed, before + 1);
+  }
+  assert.match(error.textContent, /not saved/);
+});
+
+test('flush reports a failed pending save instead of treating a loaded revision as success', async () => {
+  const ctx = load(['reference-data.js']);
+  let rejectSave;
+  Object.assign(ctx, {
+    allowLocalFallback: () => false, hasPermission: () => true, setStatus: () => {},
+    LabelKitAPI: { json: (_, options) => options.body
+      ? new Promise((_, reject) => { rejectSave = reject; })
+      : Promise.resolve({rows: [], revision: 'r1'}) },
+  });
+  const table = ctx.createReferenceTable({endpoint: '/table', label: 'Table', getRows: () => [],
+    setRows: () => {}, normalizeRows: rows => rows, loadLocal: () => [], saveLocal: () => {}, render: () => {}});
+  await table.load();
+  const save = table.save(), flush = table.flush();
+  rejectSave(new Error('Save rejected'));
+  assert.equal(await save, false);
+  assert.equal(await flush, false);
+  const retry = table.flush();
+  rejectSave(new Error('Still rejected'));
+  assert.equal(await retry, false);
+});
+
 test('automatic Directory selection excludes drafts and cannot replace a resolved buyer', () => {
   const ctx = load(['modules/master-data-model.js', 'order-context.js']);
   Object.assign(ctx, {

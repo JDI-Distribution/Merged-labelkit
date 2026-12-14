@@ -1,5 +1,42 @@
 const { test, expect } = require('@playwright/test');
 
+test('Directory label generation from home opens the generated PDF without requiring kit selection', async ({page}) => {
+  await page.route('**/api/mpl/directory', route => route.fulfill({json: {
+    revision: 'qa-home-directory', rows: [{storefront: 'KeHE', dc: 'QA-HOME', name: 'QA only',
+      address_roles: ['SHIP_TO'], address_type: 'SHIP_TO', address: 'QA ONLY - DO NOT SHIP',
+      delivery_address: 'QA ONLY - DO NOT SHIP', is_active: false, verification_status: 'DRAFT'}],
+  }}));
+  await page.goto('/#home');
+  await page.getByRole('button', {name: 'Customer Directory', exact: true}).click();
+  await page.locator('#mpl-directory-body button').filter({hasText: 'QA-HOME'}).click();
+  await page.getByRole('button', {name: 'Preview label', exact: true}).click();
+  await page.locator('#mpl-directory-editor-modal button').filter({hasText: /^Close$/}).last().click();
+  await page.getByRole('button', {name: 'Generate PDF', exact: true}).click();
+  const warnings = page.getByRole('button', {name: 'Generate with warnings', exact: true});
+  await warnings.click();
+  await expect(page.locator('#btn-download')).toBeVisible({timeout: 30000});
+  await expect(page.locator('#btn-download')).toHaveAttribute('href', /^blob:/);
+  await expect(page.locator('#status-bar')).not.toContainText('Select a kit first');
+});
+
+test('late change history does not reopen over a newer route', async ({page}) => {
+  let finishHistory, started;
+  const historyStarted = new Promise(resolve => { started = resolve; });
+  await page.route('**/api/kehe/audit-log?**', async route => {
+    started();
+    await new Promise(resolve => { finishHistory = resolve; });
+    await route.fulfill({json: {entries: []}});
+  });
+  await page.goto('/#home');
+  await page.getByRole('button', {name: 'Product Master', exact: true}).click();
+  await page.getByRole('button', {name: 'Change history', exact: true}).click();
+  await historyStarted;
+  await page.goto('/#home');
+  const response = page.waitForResponse('**/api/kehe/audit-log?**');
+  finishHistory(); await response;
+  await expect(page.locator('#audit-history-modal')).not.toBeVisible();
+});
+
 test.describe('Multiple orders in the original workspace',()=>{
   test.skip(!process.env.LABELKIT_WORKSPACE_QA,'Requires isolated order fixtures.');
   async function chooseRecord(page,number){
