@@ -2043,6 +2043,10 @@
         && (!creator || user.includes(creator))
         && (!date || createdDate === date);
     });
+    const table = body.closest('table');
+    if (table.dataset.sortKey) filtered.sort((left, right) =>
+      String(left[table.dataset.sortKey] || '').localeCompare(String(right[table.dataset.sortKey] || ''), undefined, {numeric:true})
+      * (table.dataset.sortDirection === 'descending' ? -1 : 1));
     const count = document.getElementById('saved-mpl-filter-count');
     window.workdriveSetVisible?.(filtered.filter(draft => !draft.storage_error).map(draft => draft.id));
     if (count) count.textContent = `${filtered.length} of ${savedMplDrafts.length}`;
@@ -2077,7 +2081,8 @@
     document.querySelectorAll('.saved-mpl-table th').forEach(th => th.removeAttribute('aria-sort'));
     button.dataset.direction = descending ? 'descending' : 'ascending';
     button.closest('th').setAttribute('aria-sort', button.dataset.direction);
-    savedMplDrafts.sort((left, right) => String(left[key] || '').localeCompare(String(right[key] || ''), undefined, {numeric:true}) * (descending ? -1 : 1));
+    button.closest('table').dataset.sortKey = key;
+    button.closest('table').dataset.sortDirection = button.dataset.direction;
     renderSavedMplList();
   }
 

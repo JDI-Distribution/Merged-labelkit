@@ -45,6 +45,7 @@ test('saved work keeps compact rows, full actions, sorting, filters and bulk sel
   await page.locator('[data-workspace="transfers"]').click();
   await expect(page.locator('#workdrive-title')).toHaveText('WorkDrive Transfers');
   await page.goBack(); await expect(page.locator('#saved-mpl-search')).toHaveValue('List 1');
+  await expect(page.locator('#saved-mpl-body tr').first()).toContainText('QA Packing List 12');
 });
 test('unsaved editor navigation can be cancelled and does not hide the sidebar',async({page}) => {
   await page.goto('/#operations');
