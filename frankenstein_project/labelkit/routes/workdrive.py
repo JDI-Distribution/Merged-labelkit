@@ -43,7 +43,7 @@ def services(request):
 
 def owned(request, value, allow_saved=False):
     actor = _request_actor(request)
-    if value["owner"] != (actor.get("user_id") or actor.get("email") or "local") and not (
+    if value.get("owner") != (actor.get("user_id") or actor.get("email") or "local") and not (
         allow_saved and value.get("file_id")
     ):
         raise HTTPException(404, "Transfer not found.")

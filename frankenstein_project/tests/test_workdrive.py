@@ -108,6 +108,27 @@ class OrderStorageTests(unittest.TestCase):
             self.assertEqual(result['state'],'saved')
             self.assertEqual(upload.call_count,1)
 
+    def test_uncertain_folder_creation_is_not_dispatched_twice(self):
+        def disconnected(parent, name):
+            raise HTTPException(502,'Folder creation outcome is unknown')
+        with patch.object(self.drive,'create_folder',side_effect=disconnected) as create:
+            with self.assertRaises(HTTPException):
+                self.prepare()
+            with self.assertRaises(HTTPException) as pending:
+                self.prepare()
+            self.assertIn('awaiting verification',pending.exception.detail)
+            self.assertEqual(create.call_count,1)
+
+    def test_confirmed_folder_is_reused_after_its_creation_response_is_lost(self):
+        original=self.drive.create_folder
+        def disconnected(parent, name):
+            original(parent,name)
+            raise HTTPException(502,'Folder response lost')
+        with patch.object(self.drive,'create_folder',side_effect=disconnected) as create:
+            self.assertEqual(len(self.prepare()),1)
+            self.assertEqual(len(self.prepare()),1)
+            self.assertEqual(create.call_count,1)
+
 
 class FakeDrive:
     def __init__(self):

@@ -19,28 +19,31 @@ def named(client, parent, name):
     return matches[0] if matches else None
 
 
-def order_folder(repo, client, number, batch):
+def order_folder(repo, client, number):
     parent = client.info(wd.ORDER_FOLDER)
     if not parent.get("is_folder") or parent.get("parent_id") != wd.ROOT_FOLDER:
         raise HTTPException(409, "Order Documents is no longer under JDI Label Kit.")
     name = "SO_" + number
-    lock = dict(id=wd.sha((batch + name).encode()), group=wd.sha((wd.ORDER_FOLDER + name.casefold()).encode()))
-    repo.reserve(lock)
-    try:
+    folder = named(client, wd.ORDER_FOLDER, name)
+    if folder is None:
+        key = wd.sha(("order-folder:" + wd.ORDER_FOLDER + name.casefold()).encode())
+        repo.insert(dict(id=key, lock=True, state="prepared"))
+        revision, dispatch = repo.get(key)
+        if dispatch["state"] != "prepared":
+            raise HTTPException(409, "Order folder creation is awaiting verification. Check WorkDrive before retrying; no second folder was created.")
+        revision = repo.put(key, revision, {**dispatch, "state":"creating"})
+        try:
+            client.create_folder(wd.ORDER_FOLDER, name)
+        except wd.UploadRejected:
+            repo.put(key, revision, dispatch)
+            raise
+        except HTTPException:
+            if named(client, wd.ORDER_FOLDER, name) is None:
+                raise
         folder = named(client, wd.ORDER_FOLDER, name)
-        if folder is None:
-            # Reconcile by name after creation, including a lost creation response.
-            try:
-                client.create_folder(wd.ORDER_FOLDER, name)
-            except HTTPException:
-                if named(client, wd.ORDER_FOLDER, name) is None:
-                    raise
-            folder = named(client, wd.ORDER_FOLDER, name)
-        if not folder or not folder.get("is_folder"):
-            raise HTTPException(409, f"{name} is not a WorkDrive folder.")
-        return folder["id"]
-    finally:
-        repo.release(lock)
+    if not folder or not folder.get("is_folder"):
+        raise HTTPException(409, f"{name} has not been verified as a WorkDrive folder. Check its creation before retrying.")
+    return folder["id"]
 
 
 def filename(name):
@@ -104,7 +107,7 @@ def prepare(repo, client, manifest, uploads, actor, batch):
     folders, transfers = {}, []
     for number, name, data in files:
         if number not in folders:
-            folders[number] = order_folder(repo, client, number, batch)
+            folders[number] = order_folder(repo, client, number)
         source = dict(type="orderfile", batch=batch, order_number=number, order_folder=folders[number])
         # Existing generated-file identity validation and byte staging remain authoritative.
         item = wd.prepare(repo, io.BytesIO(data), "labels", number, name, "", actor, ".pdf", source)
