@@ -271,7 +271,8 @@ class WorkDrive:
         # Every URL is constructed from fixed Zoho hosts; never follow a supplied
         # download/permalink with authorization credentials.
         request = urllib.request.Request(
-            url, data=data, method=method, headers={**self.headers, **(headers or {})}
+            url, data=data, method=method,
+            headers={**self.headers, "Accept": "application/vnd.api+json", **(headers or {})},
         )
 
         class SafeRedirect(urllib.request.HTTPRedirectHandler):
