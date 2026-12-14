@@ -1,6 +1,7 @@
 """Explicit generated-file Save/Move actions, independent of draft saving."""
 
 import copy
+import json
 import re
 import tempfile
 from pathlib import Path
@@ -159,6 +160,26 @@ def prepare_file(
         file.file.close()
 
 
+@router.post("/orders/prepare")
+def prepare_orders(request: Request, manifest: str = Form(...), batch: str = Form(...), files: list[UploadFile] = File(...)):
+    _require_permission(request, "generate")
+    from labelkit import order_storage
+    try:
+        if len(manifest.encode()) > 10 * 1024 * 1024 or len(files) > 300:
+            raise HTTPException(400, "The approved order archive is too large.")
+        try:
+            value = json.loads(manifest)
+        except ValueError as error:
+            raise HTTPException(400, "The approved-order manifest cannot be read.") from error
+        if not isinstance(value, dict):
+            raise HTTPException(400, "Provide approved order details.")
+        repo, client = services(request)
+        return order_storage.prepare(repo, client, value, files, _request_actor(request), batch)
+    finally:
+        for file in files:
+            file.file.close()
+
+
 @router.post("/saved/{draft_id}/prepare")
 def prepare_saved(request: Request, draft_id: str, payload: dict):
     _require_permission(request, "generate")
@@ -225,7 +246,11 @@ def save(request: Request, key: str, payload: dict):
     if current is None:
         raise HTTPException(404, "Transfer not found.")
     owned(request, current[1], allow_saved=True)
-    value = wd.transfer(repo, client, key, payload.get("allow_revision") is True)
+    if current[1].get("kind") == "orderfile":
+        from labelkit import order_storage
+        value = order_storage.transfer(repo, client, key, payload.get("choice", ""), payload.get("existing"))
+    else:
+        value = wd.transfer(repo, client, key, payload.get("allow_revision") is True)
     if value.get("file_id"):
         wd.clean_staging(repo, key)
     return value

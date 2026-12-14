@@ -31,6 +31,7 @@ FOLDERS = {
     "kehe": "wpar9d110ffe2e38f45c4a059d070b768ee6d",
 }
 ROOT_FOLDER = "wpar99859c16ae097482184287ffb439bdfb0"
+ORDER_FOLDER = "ujvvh9cb08e009fe5496da36dd80e4552b89d"
 
 
 class UploadRejected(HTTPException):
@@ -343,6 +344,11 @@ class WorkDrive:
             )
         return matches[0] if matches else None
 
+    def create_folder(self, parent, name):
+        self.json(self.API + "/files", method="POST", data=canonical({
+            "data": {"type": "files", "attributes": {"parent_id": parent, "name": name}}
+        }).encode(), headers={"Content-Type": "application/vnd.api+json"})
+
     def verify(self, value, remote):
         info = self.info(remote["id"])
         if (
@@ -381,7 +387,7 @@ class WorkDrive:
                     "x-filename": urllib.parse.quote(value["filename"], safe=""),
                     "x-parent_id": value["folder"],
                     "x-streammode": "1",
-                    "x-override-name-exist": "false",
+                    "x-override-name-exist": "true" if value.get("overwrite") else "false",
                     "upload-id": value["id"],
                 },
             )
@@ -391,7 +397,7 @@ class WorkDrive:
         for name, text in [
             ("filename", urllib.parse.quote(value["filename"], safe="")),
             ("parent_id", value["folder"]),
-            ("override-name-exist", "false"),
+            ("override-name-exist", "true" if value.get("overwrite") else "false"),
         ]:
             prefix += (
                 f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{text}\r\n'.encode()

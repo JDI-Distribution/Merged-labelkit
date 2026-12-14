@@ -673,7 +673,8 @@
     if (userName) userName.textContent = authUserLabel();
     if (userRole) userRole.textContent = appRuntimeConfig?.user?.role_name || appRuntimeConfig?.user?.role || 'User';
     if (logoutButton) logoutButton.classList.toggle('hidden', !appRuntimeConfig.authenticated);
-    if (dataNav) dataNav.classList.toggle('hidden', !appRuntimeConfig.authenticated);
+    if (dataNav) dataNav.classList.toggle('hidden', !appRuntimeConfig.authenticated || !hasPermission('admin'));
+    document.getElementById('workspace-nav')?.classList.toggle('hidden', needsLogin);
     if (loginHint) {
       loginHint.textContent = needsLogin
         ? 'Use your invited Catalyst account below.'
@@ -2846,7 +2847,6 @@
     document.getElementById('kit-selection').classList.add('hidden');
     document.getElementById('upload-page').classList.remove('hidden');
     document.getElementById('operations-workspace-page')?.classList.add('hidden');
-    document.getElementById('btn-change-kit').classList.add('visible');
 
     document.getElementById('header-app-name').textContent = cfg.headerName;
     const headerSub = document.getElementById('header-app-sub');
@@ -2932,7 +2932,6 @@
     document.getElementById('upload-page').classList.add('hidden');
     document.getElementById('operations-workspace-page')?.classList.add('hidden');
     document.getElementById('kit-selection').classList.remove('hidden');
-    document.getElementById('btn-change-kit').classList.remove('visible');
     document.getElementById('header-app-name').textContent = 'LabelKit';
     document.getElementById('header-app-sub').textContent = 'Select a workflow';
     document.getElementById('header-app-sub').classList.remove('hidden');

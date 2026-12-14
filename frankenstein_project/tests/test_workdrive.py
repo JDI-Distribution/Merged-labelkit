@@ -15,6 +15,98 @@ from starlette.requests import Request
 from labelkit import workdrive as wd
 from labelkit.workdrive_local import LocalDrive
 from labelkit.routes import workdrive as routes
+from labelkit import order_storage
+from starlette.datastructures import UploadFile
+
+
+class OrderStorageTests(unittest.TestCase):
+    """Local compatibility and lifecycle checks, independent of live WorkDrive acceptance."""
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        enabled = patch('labelkit.workdrive_local.enabled', return_value=True)
+        enabled.start()
+        self.addCleanup(enabled.stop)
+        self.repo = wd.Repository(root=self.temp.name)
+        self.drive = LocalDrive(root=self.repo.root / 'drive')
+        self.actor = dict(user_id='order-test', name='QA user')
+        self.manifest = dict(order_numbers=['QA-10482'], skipped=[], orders=[dict(order_number='QA-10482', files=[dict(index=0, name='packing.pdf')])])
+
+    def pdf(self, text):
+        with pymupdf.open() as doc:
+            doc.new_page().insert_text((30,30), text)
+            return doc.tobytes()
+
+    def prepare(self, data=None, name='packing.pdf', batch=None):
+        import uuid
+        self.manifest['orders'][0]['files'][0]['name'] = name
+        stream = UploadFile(io.BytesIO(data or self.pdf('Approved order test')), filename=name)
+        return order_storage.prepare(self.repo, self.drive, self.manifest, [stream], self.actor, batch or str(uuid.uuid4()))['transfers']
+
+    def save(self, value, choice='', expected=None):
+        return order_storage.transfer(self.repo, self.drive, value['id'], choice, expected)
+
+    def test_approved_bytes_and_order_folder_are_preserved(self):
+        data = self.pdf('Exact reviewed bytes')
+        value = self.prepare(data)[0]
+        result = self.save(value)
+        folder = self.drive.info(value['folder'])
+        self.assertEqual((folder['name'], folder['parent_id']), ('SO_QA-10482',wd.ORDER_FOLDER))
+        self.assertEqual(self.drive.path(result['file_id']).read_bytes(), data)
+        self.assertEqual(self.drive.info(result['file_id'])['name'], 'packing.pdf')
+
+    def test_duplicates_require_choice_and_increment_before_extension(self):
+        self.save(self.prepare()[0])
+        for suffix in [1,2,3]:
+            item = self.prepare()[0]
+            pending = self.save(item)
+            self.assertTrue(pending['conflict'])
+            saved = self.save(item, 'keep_both', pending['existing'])
+            self.assertEqual(saved['filename'], f'packing_{suffix}.pdf')
+        self.assertEqual(len(list(self.drive.files(wd.ORDER_FOLDER))), 1)
+
+    def test_overwrite_requires_matching_existing_file_and_preserves_id(self):
+        original = self.save(self.prepare()[0])
+        data = self.pdf('Regenerated approved file')
+        item = self.prepare(data)[0]
+        pending = self.save(item)
+        stale = self.save(item, 'overwrite', dict(id='wrong', name='packing.pdf'))
+        self.assertTrue(stale['conflict'])
+        saved = self.save(item, 'overwrite', pending['existing'])
+        self.assertEqual(saved['file_id'], original['file_id'])
+        self.assertEqual(self.drive.path(saved['file_id']).read_bytes(), data)
+        self.assertEqual(len(list(self.drive.files(item['folder']))), 1)
+
+    def test_label_zip_is_expanded_into_individual_pdfs(self):
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream,'w') as archive:
+            archive.writestr('labels_1.pdf',self.pdf('Label one'))
+            archive.writestr('labels_2.pdf',self.pdf('Label two'))
+        items = self.prepare(stream.getvalue(),'labels.zip')
+        self.assertEqual([item['filename'] for item in items],['labels_1.pdf','labels_2.pdf'])
+        for item in items:
+            self.save(item)
+
+    def test_invalid_zip_is_rejected_before_remote_folder_creation(self):
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream,'w') as archive:
+            archive.writestr('../escape.pdf',self.pdf('Invalid part'))
+        with self.assertRaises(HTTPException):
+            self.prepare(stream.getvalue(),'labels.zip')
+        self.assertEqual(list(self.drive.files(wd.ORDER_FOLDER)),[])
+
+    def test_uncertain_upload_reconciles_without_another_version(self):
+        item = self.prepare()[0]
+        original_upload = self.drive.upload
+        def interrupted(value, stream):
+            original_upload(value,stream)
+            raise HTTPException(502,'Response lost')
+        with patch.object(self.drive,'upload',side_effect=interrupted) as upload:
+            with self.assertRaises(HTTPException):
+                self.save(item)
+            result = self.save(item)
+            self.assertEqual(result['state'],'saved')
+            self.assertEqual(upload.call_count,1)
 
 
 class FakeDrive:

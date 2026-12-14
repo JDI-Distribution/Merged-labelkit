@@ -3,6 +3,44 @@ const id = 'a'.repeat(64);
 const transfer = (source, reference='000123') => ({id:source==='B'?'b'.repeat(64):id, source:source?{id:source,revision:1}:null,
   state:'prepared', kind:'packinglist', filename:`Packinglist_${reference}_User_2026-12-14.pdf`, reference,
   actor:{name:'Warehouse User',email:'warehouse@example.test'},created_at:'2026-12-14T12:00:00-08:00'});
+
+test('order-file duplicate choices are explicit and submitted with the reviewed existing file',async({page})=>{
+ const calls=[],existing={id:'remote1',name:'packing.pdf',modified:'1'};
+ const value={...transfer(null),kind:'orderfile',filename:'packing.pdf',source:{order_number:'QA-10482'},existing};
+ await page.route('**/api/workdrive/status',route=>route.fulfill({json:{ready:true,local_test:true}}));
+ await page.route('**/api/workdrive/orders/prepare',route=>route.fulfill({json:{transfers:[value]}}));
+ await page.route('**/api/workdrive/transfers/*/save',route=>{
+  calls.push(route.request().postDataJSON());
+  return route.fulfill({json:{...value,state:'saved',file_id:'remote2',filename:'packing_1.pdf',simulated:true}});
+ });
+ await page.goto('/#operations');
+ await page.evaluate(()=>{approvedWorkspaceDocuments=()=>new FormData();workdriveOrderDocuments();});
+ await expect(page.locator('#workdrive-items')).toContainText('packing.pdf already exists');
+ await page.locator('#workdrive-run').click();
+ expect(calls).toHaveLength(0);
+ await page.getByRole('radio',{name:'Keep both (_1, _2, _3…)'}).check();
+ await page.locator('#workdrive-run').click();
+ await expect(page.locator('#workdrive-message')).toContainText('1 saved');
+ expect(calls[0]).toMatchObject({choice:'keep_both',existing,confirm_remove_app_record:false});
+ await expect(page.locator('#workdrive-items')).toContainText('packing_1.pdf');
+});
+
+test('individual order output saves to its order folder instead of the legacy label destination',async({page})=>{
+ let prepared;
+ await page.route('**/api/workdrive/status',route=>route.fulfill({json:{ready:true}}));
+ await page.route('**/api/workdrive/orders/prepare',route=>{
+  prepared=route.request().postData();
+  return route.fulfill({json:{transfers:[]}});
+ });
+ await page.goto('/#operations');
+ await page.evaluate(async()=>{
+  orderDocumentsState.orderNumber='QA-10482';
+  await recordGeneratedOutput('operations-mpl',{scope:'operations',blob:new Blob(['QA PDF']),name:'packing.pdf',labelType:'Packing list'});
+  await workdriveGenerated('operations-mpl');
+ });
+ expect(prepared).toContain('QA-10482');expect(prepared).toContain('packing.pdf');
+ await expect(page.locator('#workdrive-message')).toContainText('Order Documents');
+});
 async function openSaved(page) {
   await page.route('**/api/kehe/mpl-drafts',route=>route.fulfill({json:{drafts:[
     {id:'A',name:'Packing List A',order_number:'000123',revision:1},

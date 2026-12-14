@@ -664,7 +664,6 @@
     document.getElementById('kit-selection').classList.add('hidden');
     document.getElementById('upload-page').classList.add('hidden');
     document.getElementById('operations-workspace-page').classList.remove('hidden');
-    document.getElementById('btn-change-kit').classList.add('visible');
     document.getElementById('header-app-name').textContent = 'Order Documents';
     document.getElementById('header-app-sub').textContent = '';
     document.getElementById('header-app-sub').classList.add('hidden');

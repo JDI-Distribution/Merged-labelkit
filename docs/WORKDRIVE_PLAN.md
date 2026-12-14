@@ -7,6 +7,31 @@ Single and bulk actions reuse the existing buttons and editor-panel design.
 Duplicate warnings show the previous user/time; changed output requires an
 explicit new revision, with no silent overwrite.
 
+## Order Documents
+
+Order Documents saves approved output files under `Order Documents/SO_<order number>/`
+using the generated filenames. The destination is `ujvvh9cb08e009fe5496da36dd80e4552b89d`,
+under the existing JDI Label Kit parent. The approved-order ZIP download remains
+available. WorkDrive receives individual PDFs; PDF parts inside label ZIPs are
+expanded. Editable order inputs and drafts are not uploaded by this action.
+
+Both the batch Save approved orders action and individual generated order-file
+Save actions use the order folder. Existing manual documents without an order
+reference and the Michaels/KeHE dedicated destinations retain their existing flow.
+
+An existing filename offers Overwrite, Keep both, or Skip. Overwrite uploads a
+new WorkDrive version with the existing filename and file ID. Keep both chooses
+the next available `_1`, `_2`, `_3` suffix immediately before the extension.
+The folder is reused. No existing file is overwritten without the user's choice.
+Rechecking a transfer with an uncertain response does not dispatch another upload.
+Completed files retain durable receipts; unsuccessful files remain staged for retry.
+The existing archive validation limits also apply to this order-file action.
+
+The same paths and duplicate choices work with the existing local-test profile.
+Local mode stores only on this computer and says so in the save dialog. It does
+not establish authenticated WorkDrive compatibility; Development acceptance is
+recorded separately with the release evidence.
+
 ## Existing destination folders
 
 Parent: `wpar99859c16ae097482184287ffb439bdfb0` (JDI Label Kit).

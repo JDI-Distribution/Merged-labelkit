@@ -72,10 +72,10 @@ test('report controls fit mobile and reset when leaving Michaels',async({page},i
  expect(await page.locator('#michaels-report-controls').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
  expect(await page.locator('#michaels-report-controls').evaluate(node=>node.getBoundingClientRect().bottom<=node.closest('#match-panel').getBoundingClientRect().bottom)).toBe(true);
  await page.locator('#match-panel').screenshot({path:info.outputPath('report-filters-mobile.png')});
- await page.locator('#btn-change-kit').click();
+ await page.locator('[data-workspace="home"]').click();
  await page.locator('.kit-choice-btn').filter({hasText:'KeHE'}).click();
  await expect(page.locator('#michaels-report-controls')).toBeHidden();
- await page.locator('#btn-change-kit').click();
+ await page.locator('[data-workspace="home"]').click();
  await page.locator('.michaels-choice').click();await page.locator('#michaels-batch-fresh').click();
  await expect(page.locator('#michaels-report-status')).toHaveValue('');
  await expect(page.locator('#michaels-report-count')).toHaveText('Showing 6 of 6 rows');

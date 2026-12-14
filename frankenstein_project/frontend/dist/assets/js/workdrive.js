@@ -35,10 +35,13 @@
         I reviewed this generated file</label>` : '';
       const resume = mode === 'history' && value?.intent === 'move' && value.state !== 'moved'
         ? `<button class="btn-secondary" type="button" onclick="workdriveResumeMove(${index})">Resume move</button>` : '';
+      const conflict = row.existing && !value?.file_id ? `<fieldset class="workdrive-conflict"><legend>${escape(row.existing.name)} already exists</legend>
+        <p>Choose how to save this file in the existing order folder.</p>
+        ${[['overwrite','Overwrite (save a new WorkDrive version)'],['keep_both','Keep both (_1, _2, _3…)'],['skip','Skip this file']].map(([choice,label]) => `<label><input type="radio" name="workdrive-conflict-${index}" data-workdrive-choice="${index}" value="${choice}" ${row.choice === choice ? 'checked' : ''} ${busy ? 'disabled' : ''}> ${label}</label>`).join('')}</fieldset>` : '';
       return `<article class="workdrive-item">
-        <strong>${escape(value?.filename || row.name)}</strong><p role="status">${escape(status)}</p>
+        <strong>${escape(value?.filename || row.name)}</strong>${value?.source?.order_number ? `<small>Order Documents / SO_${escape(value.source.order_number)}</small>` : ''}<p role="status">${escape(status)}</p>
         ${link ? `<a class="btn-secondary" href="${escape(link)}" target="_blank" rel="noopener">${label}</a>` : ''}
-        ${review}${resume}</article>`;
+        ${review}${conflict}${resume}</article>`;
     }).join('');
     document.getElementById('workdrive-run').disabled = busy || !rows.some(row => row.transfer && row.transfer.state !== 'moved');
     document.getElementById('workdrive-run').textContent = mode === 'move' ? 'Move reviewed files to WorkDrive' : mode === 'history' ? 'Check unfinished saves' : 'Save reviewed files to WorkDrive';
@@ -58,6 +61,23 @@
     const status = await api('/status');
     localTest = status.local_test === true;
     if (localTest) message('Review the generated files before continuing.');
+  }
+  window.workdriveOrderDocuments = async () => {
+    if (busy || isOpen()) return;
+    let form;
+    try { form = approvedWorkspaceDocuments(); } catch (error) { return window.setStatus?.(error.message, 'error'); }
+    await prepareOrderForm(form);
+  };
+  async function prepareOrderForm(form) {
+    form.append('batch', crypto.randomUUID());
+    open([], 'orders'); busy = true; render();
+    try {
+      await ready();
+      const result = await window.LabelKitAPI.json('/api/workdrive/orders/prepare', {method:'POST', body:form}, 0);
+      rows = result.transfers.map(transfer => ({transfer, name:transfer.filename, existing:transfer.existing, reviewRequired:false}));
+      message('Save the approved files in Order Documents, in a separate folder for each order. Choose Overwrite, Keep both, or Skip for files that already exist.');
+    } catch (error) { message(error.message); }
+    finally { busy = false; render(); }
   }
   window.workdriveSetVisible = ids => { visible = ids; changed(); };
   window.workdriveToggle = (id, checked) => { checked ? selection.add(id) : selection.delete(id); changed(); };
@@ -99,6 +119,14 @@
     const scope = ['michaels', 'kehe'].find(kind => String(output.scope || '').startsWith(kind));
     const reference = snapshot.packing_lists?.[0]?.order_no || snapshot.reviewed_order?.order_number
       || (!scope && typeof orderDocumentsState !== 'undefined' && orderDocumentsState.orderNumber) || '';
+    if (output.scope === 'operations' && reference) {
+      const form = new FormData();
+      form.append('files', output.blob, output.name || 'document.pdf');
+      form.append('manifest', JSON.stringify({order_numbers:[reference], orders:[{
+        order_number:reference, files:[{index:0, name:output.name || 'document.pdf'}],
+      }]}));
+      return prepareOrderForm(form);
+    }
     const entered = reference || window.prompt('Order number or batch reference for this generated file:', '');
     if (!entered?.trim()) return;
     open([{name: output.name || 'Generated file', reviewRequired: false}], 'save');
@@ -146,18 +174,20 @@
     let saved = 0, moved = 0, failed = 0, skipped = 0;
     try {
       for (const row of rows) {
-        if (!row.transfer || row.transfer.state === 'moved' || (mode === 'history' && (row.transfer.file_id || row.transfer.intent === 'move')) || (!row.reviewed && !row.transfer.file_id)) { skipped++; continue; }
+        if (!row.transfer || row.transfer.state === 'moved' || row.choice === 'skip' || (row.existing && !row.choice && !row.transfer.file_id) || (mode === 'history' && (row.transfer.file_id || row.transfer.intent === 'move')) || (!row.reviewed && !row.transfer.file_id)) { skipped++; continue; }
         try {
           const action = mode === 'move' ? 'move' : 'save';
-          const payload = {draft_id: row.id, confirm_remove_app_record: action === 'move'};
+          const payload = {draft_id: row.id, confirm_remove_app_record: action === 'move', choice:row.choice, existing:row.existing};
           let value = await api(`/transfers/${row.transfer.id}/${action}`, payload);
           if (value.conflict) {
+            if (value.kind === 'orderfile') { row.existing = value.existing; row.choice = ''; row.error = 'This file already exists or changed. Choose Overwrite, Keep both, or Skip.'; render(); skipped++; continue; }
             const prior = value.previous[0];
             const user = prior.actor?.email || prior.actor?.name || 'another user';
             if (!window.confirm(`This order/document was already saved by ${user} on ${prior.created_at}. Save the changed output as a separate revision?`)) { skipped++; continue; }
             value = await api(`/transfers/${row.transfer.id}/${action}`, {...payload, allow_revision: true});
           }
           row.transfer = value; row.error = '';
+          row.existing = null;
           if (value.state === 'moved') {
             moved++; selection.delete(row.id);
             savedMplDrafts = savedMplDrafts.filter(item => item.id !== row.id);
@@ -182,6 +212,7 @@
     document.getElementById('workdrive-close').addEventListener('click', () => { if (!busy) modal().classList.remove('visible'); });
     document.getElementById('workdrive-items').addEventListener('change', event => {
       if (event.target.matches('[data-workdrive-reviewed]')) rows[Number(event.target.dataset.workdriveReviewed)].reviewed = event.target.checked;
+      if (event.target.matches('[data-workdrive-choice]')) rows[Number(event.target.dataset.workdriveChoice)].choice = event.target.value;
     });
   });
   window.workdriveCurrent = async () => {

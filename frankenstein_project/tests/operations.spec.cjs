@@ -58,7 +58,7 @@ test.describe('Multiple orders in the original workspace',()=>{
   test('orders stay on the original page and exact approved PDFs are zipped without recalculation',async({page},info)=>{
     test.setTimeout(120000);const errors=[];page.on('pageerror',error=>errors.push(error.message));
     await start(page,'70801,70804,70801');await expect(page.getByRole('combobox',{name:'Current sales order',exact:true}).locator('option')).toHaveCount(2);
-    await packingOnly(page);await page.locator('#btn-generate-operations-documents').click();
+    await packingOnly(page);await page.locator('#btn-operations-bottom-continue').click();
     await expect(page.locator('#document-editor-panel')).toBeVisible();
     await page.locator('[data-draft-path="packing_lists.0.customer_po_number"]').fill('KEEP-A');
     await page.locator('.mpl-pallet-weight-edit input').first().fill('777 lbs');
@@ -66,7 +66,7 @@ test.describe('Multiple orders in the original workspace',()=>{
     await expect(page.locator('#document-editor-panel')).toBeHidden({timeout:30000});
     await expect(page.getByRole('button',{name:'Next order',exact:true})).toBeEnabled();
     await page.getByRole('button',{name:'Next order',exact:true}).click();await chooseRecord(page,'70804');
-    await packingOnly(page);await page.locator('#btn-generate-operations-documents').click();
+    await packingOnly(page);await page.locator('#btn-operations-bottom-continue').click();
     await page.locator('[data-draft-path="packing_lists.0.customer_po_number"]').fill('KEEP-B');
     await page.locator('#btn-operations-review-continue').click();await expect(page.locator('#document-editor-panel')).toBeHidden({timeout:30000});
     await page.getByRole('button',{name:'Previous order',exact:true}).click();
@@ -129,7 +129,7 @@ test.describe('Multiple orders in the original workspace',()=>{
       if(index){await page.getByRole('button',{name:'Next order',exact:true}).click();await chooseRecord(page,number);}
       await page.evaluate(number=>updateReviewedOrder('po_number','PO-'+number),number);
       await page.locator('#operations-generate-mpl').uncheck();await page.locator('#operations-generate-pallets').uncheck();
-      await page.locator('#btn-generate-operations-documents').click();await continueLabelReadiness(page);
+      await page.locator('#btn-operations-bottom-continue').click();await continueLabelReadiness(page);
       await expect(page.locator('#preview-panel')).toBeVisible({timeout:25000});
       await page.locator('#btn-approve-preview-labels').click();await expect(page.locator('#preview-panel')).toBeHidden();
     }
@@ -834,14 +834,14 @@ test('Pallet count is resolved from the reviewed packing list before pallet prev
   await page.locator('#operations-generate-labels').uncheck();
   await page.locator('#operations-generate-pallets').check();
   await expect(page.locator('#btn-generate-operations-documents')).toHaveText('Continue to Packing List Review');
-  await page.locator('#btn-generate-operations-documents').click();
+  await page.locator('#btn-operations-bottom-continue').click();
   await expect(page).toHaveURL(/operations\/document-editor/);
   await page.getByRole('button', { name: 'Add Pallet' }).click();
   await page.locator('#btn-operations-review-continue').click();
   await expect(page).toHaveURL(/operations\/packing/);
   await expect(page.locator('#operations-pallet-count')).not.toHaveText('0');
   await expect(page.locator('#btn-generate-operations-documents')).toHaveText('Continue to Pallet Label Review');
-  await page.locator('#btn-generate-operations-documents').click();
+  await page.locator('#btn-operations-bottom-continue').click();
   await expect(page).toHaveURL(/operations\/document-editor/);
   await expect(page.getByText('Pallet Placard Groups')).toBeVisible();
   await page.locator('#btn-operations-review-continue').click();
@@ -868,20 +868,20 @@ test('Custom label generation appears in Finished Files and opens its PDF previe
   await expect(page.locator('.operations-file-row')).toHaveCount(0);
   await expect(page.locator('#operations-label-tab-state')).toHaveText('Approval required');
   await expect(page.locator('#btn-generate-operations-documents')).toHaveText('Approve Labels');
-  await page.locator('#btn-approve-operations-labels').click();
+  await page.locator('#btn-operations-bottom-continue').click();
   await expect(page.locator('.operations-file-row')).toHaveCount(1);
   await expect(page.locator('#btn-generate-operations-documents')).toHaveText('View Finished Files');
   await page.locator('[data-b2b-run-field="copies"]').fill('2');
   await expect(page.locator('#btn-approve-operations-labels')).toBeDisabled();
   await expect(page.locator('.operations-file-row')).toHaveCount(0);
   await expect(page.locator('#btn-generate-operations-documents')).toHaveText('Continue to Label Preview');
-  await page.locator('#btn-generate-operations-documents').click();
+  await page.locator('#btn-operations-bottom-continue').click();
   await continueLabelReadiness(page);
   await expect(page).toHaveURL(/operations\/preview/);
   await page.locator('#btn-approve-preview-labels').click();
   await expect(page).toHaveURL(/operations\/labels/);
   await expect(page.locator('#operations-label-tab-state')).toHaveText('Approved');
-  await page.locator('#btn-generate-operations-documents').click();
+  await page.locator('#btn-operations-bottom-continue').click();
   const finalReadiness = page.locator('#workflow-readiness-modal');
   if (await finalReadiness.isVisible()) await finalReadiness.getByRole('button', { name: 'Generate with warnings' }).click();
   await expect(page.locator('.operations-file-row')).toHaveCount(1, { timeout: 20000 });
@@ -898,7 +898,7 @@ test('A failed packing-list render does not approve or publish a file', async ({
   }));
   await openOperations(page);
   await page.getByRole('button', { name: 'Create Packing List Without an Order' }).click();
-  await page.locator('#btn-operations-review-top').click();
+  await page.locator('#btn-operations-review-continue').click();
   await expect(page.getByText('Error: Test render failure', { exact: true })).toBeVisible();
   await expect(page.locator('.operations-file-row')).toHaveCount(0);
   await expect(page.locator('#btn-operations-review-top')).toBeEnabled();
@@ -917,7 +917,8 @@ test('Operations remains within responsive viewport widths', async ({ page }) =>
       heroHeight: document.querySelector('.operations-hero').getBoundingClientRect().height,
     }));
     expect(layout.overflow, `horizontal overflow at ${width}px`).toBe(false);
-    expect(layout.navigationHeight).toBe(62);
+    expect(layout.navigationHeight).toBeGreaterThanOrEqual(60);
+    expect(layout.navigationHeight).toBeLessThanOrEqual(150);
     expect(layout.heroHeight).toBeGreaterThan(layout.navigationHeight);
   }
 });

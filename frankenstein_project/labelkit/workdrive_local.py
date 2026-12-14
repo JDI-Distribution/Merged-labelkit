@@ -11,7 +11,7 @@ from fastapi import HTTPException
 
 from labelkit.app_config import is_catalyst_runtime
 from labelkit.runtime import BASE_DIR, _config_value, _write_json_atomic
-from labelkit.workdrive import FOLDERS, ROOT_FOLDER
+from labelkit.workdrive import FOLDERS, ROOT_FOLDER, ORDER_FOLDER
 
 
 def enabled():
@@ -37,6 +37,8 @@ class LocalDrive:
         return self.root / key
 
     def info(self, key):
+        if key == ORDER_FOLDER:
+            return dict(id=key, is_folder=True, parent_id=ROOT_FOLDER, name="Order Documents")
         names = dict(zip(FOLDERS, ["Master packing List", "Labels", "Michaels Orders", "KeHE orders"]))
         if key in FOLDERS.values():
             kind = next(kind for kind, folder in FOLDERS.items() if folder == key)
@@ -53,8 +55,21 @@ class LocalDrive:
                 return item
         return None
 
+    def files(self, folder):
+        for path in self.root.glob("*.json"):
+            item = json.loads(path.read_text(encoding="utf-8"))
+            if item["parent_id"] == folder:
+                yield item
+
+    def create_folder(self, parent, name):
+        key = hashlib.sha256(uuid.uuid4().bytes).hexdigest()
+        _write_json_atomic(self.path(key).with_suffix(".json"),
+                           dict(id=key, name=name, parent_id=parent, is_folder=True))
+
     def upload(self, value, stream):
-        path = self.path(value["id"])
+        prior = self.find(value) if value.get("overwrite") else None
+        key = prior["id"] if prior else value["id"]
+        path = self.path(key)
         temporary = path.with_suffix("." + uuid.uuid4().hex + ".tmp")
         try:
             with temporary.open("wb") as target:
@@ -62,7 +77,7 @@ class LocalDrive:
             temporary.replace(path)
             _write_json_atomic(
                 path.with_suffix(".json"),
-                dict(id=value["id"], name=value["filename"], parent_id=value["folder"]),
+                dict(id=key, name=value["filename"], parent_id=value["folder"]),
             )
         finally:
             temporary.unlink(missing_ok=True)

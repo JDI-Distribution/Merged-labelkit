@@ -74,7 +74,7 @@ function renderWorkspaceOrderNavigation() {
   if(!entries.length)return;
   const entry=entries[active],blocked=!canSwitchWorkspaceOrder() || orderDocumentsState.selectingOrderInstance;
   nav.innerHTML=`<div class="operations-order-switcher"><button type="button" class="btn-secondary" aria-label="Previous order" onclick="switchWorkspaceOrder(${active-1})" ${blocked || suspended || active===0?'disabled':''}>← Previous order</button><label>${suspended?'Custom document':`Order ${active+1} of ${entries.length}`}<select aria-label="Current sales order" onchange="switchWorkspaceOrder(this.value)" ${blocked?'disabled':''}>${suspended?'<option value="" selected>Custom document — select an order to return</option>':''}${entries.map((item,index)=>`<option value="${index}" ${!suspended&&index===active?'selected':''}>${escapeHtml(item.number)} · ${workspaceOrderStatus(item,index)}</option>`).join('')}</select></label><button type="button" class="btn-secondary" aria-label="Next order" onclick="switchWorkspaceOrder(${active+1})" ${blocked || suspended || active===entries.length-1?'disabled':''}>Next order →</button></div>
-    <div class="operations-order-batch-actions"><span>${entries.filter((item,index)=>workspaceOrderStatus(item,index)==='Ready').length} ready · ${entries.filter(item=>item.skip).length} skipped</span><label><input type="checkbox" aria-label="Skip current order" ${entry.skip?'checked':''} ${blocked||suspended?'disabled':''} onchange="skipWorkspaceOrder(this.checked)"> Skip this order</label>${entry.error || entry.status==='selection'?`<button class="btn-secondary" type="button" ${blocked?'disabled':''} onclick="switchWorkspaceOrder(${active},true)">Retry / choose record</button>`:''}<button type="button" class="btn-secondary" ${blocked?'disabled':''} onclick="downloadWorkspaceOrders()">Download approved orders ZIP</button></div>
+    <div class="operations-order-batch-actions"><span>${entries.filter((item,index)=>workspaceOrderStatus(item,index)==='Ready').length} ready · ${entries.filter(item=>item.skip).length} skipped</span><label><input type="checkbox" aria-label="Skip current order" ${entry.skip?'checked':''} ${blocked||suspended?'disabled':''} onchange="skipWorkspaceOrder(this.checked)"> Skip this order</label>${entry.error || entry.status==='selection'?`<button class="btn-secondary" type="button" ${blocked?'disabled':''} onclick="switchWorkspaceOrder(${active},true)">Retry / choose record</button>`:''}<button type="button" class="btn-secondary" ${blocked?'disabled':''} onclick="downloadWorkspaceOrders()">Download approved orders ZIP</button><button type="button" class="btn-secondary" ${blocked?'disabled':' '} onclick="workdriveOrderDocuments()">Save approved orders to WorkDrive</button></div>
     ${entry.error&&!suspended?`<div class="operations-order-load-error" role="alert">${escapeHtml(entry.error)} <button type="button" class="btn-secondary" onclick="createWorkspaceManualOrder()" ${blocked?'disabled':''}>Create packing list manually</button></div>`:''}`;
 }
 async function loadOrderDocuments(event) {
@@ -187,12 +187,12 @@ async function createWorkspaceManualOrder() {
     entry.error='';entry.status='loaded';workspaceOrders.rollback=null;saveWorkspaceOrder();renderWorkspaceOrderNavigation();
   }finally{workspaceOrders.creatingManual=false;}
 }
-async function downloadWorkspaceOrders() {
-  if(!canSwitchWorkspaceOrder())return setStatus('Finish the current calculation or document review first.','info');
+function approvedWorkspaceDocuments() {
+  if(!canSwitchWorkspaceOrder())throw new Error('Finish the current calculation or document review first.');
   saveWorkspaceOrder();
   const entries=workspaceOrders.entries.filter(entry=>!entry.skip);
   const missing=entries.filter(entry=>workspaceOrderStatus(entry,workspaceOrders.entries.indexOf(entry))!=='Ready');
-  if(!entries.length || missing.length)return setStatus(missing.length?`Review and approve the selected documents for: ${missing.map(entry=>entry.number).join(', ')}.`:'Select at least one order to download.','error');
+  if(!entries.length || missing.length)throw new Error(missing.length?`Review and approve the selected documents for: ${missing.map(entry=>entry.number).join(', ')}.`:'Select at least one order to save or download.');
   const form=new FormData(),orders=[];
   for(const entry of entries){
     const {data,outputs}=entry.snapshot,files=[];
@@ -205,6 +205,11 @@ async function downloadWorkspaceOrders() {
     orders.push({order_number:entry.number,record_id:data.state.ecomdashId,files,reviewed_order:data.state.reviewedOrder});
   }
   form.append('manifest',JSON.stringify({order_numbers:workspaceOrders.entries.map(entry=>entry.number),skipped:workspaceOrders.entries.filter(entry=>entry.skip).map(entry=>entry.number),orders}));
+  return form;
+}
+async function downloadWorkspaceOrders() {
+  let form;
+  try {form=approvedWorkspaceDocuments();}catch(error){return setStatus(error.message,'error');}
   workspaceOrders.busy=true;renderWorkspaceOrderNavigation();
   try {
     setStatus('Packaging the approved PDFs. Cartons and pallets are unchanged.','info');

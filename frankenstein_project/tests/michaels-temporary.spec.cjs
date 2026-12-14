@@ -23,7 +23,7 @@ test('saved batch survives reload until the user acknowledges clearing it',async
   await expect(page.locator('#michaels-weekly-total')).toHaveValue('100');
   await expect(page.locator('#match-table-body')).toContainText('Shipping label needed');
   expect((await (await request.get('/michaels/temporary')).json()).batches).toHaveLength(1);
-  await page.locator('#btn-change-kit').click();
+  await page.locator('[data-workspace="home"]').click();
   expect((await request.get('/michaels/temporary/'+current)).status()).toBe(200);
   await page.locator('.michaels-choice').click();
   await expect(page.getByRole('dialog',{name:'Continue or start fresh?'})).toBeVisible();

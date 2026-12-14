@@ -24,24 +24,21 @@
   <link rel="stylesheet" href="/assets/css/mpl-draft-sync.css">
   <link rel="stylesheet" href="/assets/css/workflow-enhancements.css">
   <link rel="stylesheet" href="/assets/css/master-data.css">
+  <link rel="stylesheet" href="/assets/css/workspace.css">
 </head>
 <body data-module="home">
 
 <header class="auth-locked">
-  <button class="jdi-mark" onclick="resetToSelection()" aria-label="Go to kit selection">
-    <div class="jdi-slash"></div>
-    <div class="jdi-slash"></div>
+  <button class="jdi-mark" onclick="workspaceNavigate('home')" aria-label="Go to kit selection">
+    <img src="/assets/img/mpl-brands/jdi_distribution.png" alt="JDI Distribution — Consumer products. Global brands.">
   </button>
-  <div class="header-brand">
-    <div class="header-brand-name">JDI Distribution</div>
-    <div class="header-brand-sub">Consumer products. Global brands.</div>
-  </div>
   <div class="header-app">
     <div class="header-app-name" id="header-app-name">LabelKit</div>
     <div class="header-app-sub" id="header-app-sub">Select a workflow</div>
   </div>
   <div class="header-spacer"></div>
   <nav class="header-data-nav hidden" id="header-data-nav" aria-label="Shared data">
+    <span class="admin-nav-label">Admin only</span>
     <button type="button" onclick="openSharedProductMaster()">Product Master</button>
     <button type="button" onclick="openSharedCustomerDirectory()">Customer Directory</button>
   </nav>
@@ -52,8 +49,18 @@
     </div>
     <button class="btn-auth-logout hidden" id="auth-logout-btn" type="button" onclick="handleAuthLogout()">Sign Out</button>
   </div>
-  <button class="btn-change-kit" id="btn-change-kit" onclick="resetToSelection()">Change Kit</button>
 </header>
+
+<nav class="workspace-nav hidden" id="workspace-nav" aria-label="Workflow navigation">
+  <span class="workspace-nav-label">Workflows</span>
+  <button type="button" data-workspace="home" onclick="workspaceNavigate('home')">LabelKit</button>
+  <button type="button" data-workspace="michaels" onclick="workspaceNavigate('michaels')">Michaels</button>
+  <button type="button" data-workspace="kehe" onclick="workspaceNavigate('kehe')">KeHE / PFG North</button>
+  <button type="button" data-workspace="operations" onclick="workspaceNavigate('operations')">Order Documents</button>
+  <span class="workspace-nav-label">Saved work</span>
+  <button type="button" data-workspace="saved" onclick="workspaceNavigate('saved')">Saved Packing Lists</button>
+  <button type="button" onclick="workdriveHistory()">WorkDrive transfers</button>
+</nav>
 
 <section class="auth-gate visible" id="auth-gate">
   <div class="auth-card auth-card-embedded">
@@ -348,7 +355,6 @@
           <button class="btn-secondary operations-order-action" type="button" onclick="openOperationsOrderLookup()"><span aria-hidden="true">SO</span> Generate With Order Number</button>
           <button class="btn-secondary" type="button" onclick="openOperationsCustomMpl()"><span aria-hidden="true">＋</span> Create Packing List Without an Order</button>
           <button class="btn-secondary" type="button" onclick="openOperationsCustomLabels()"><span aria-hidden="true">＋</span> Create Label Without an Order</button>
-          <button class="btn-secondary" type="button" onclick="openOperationsSavedMpl()">Saved Packing Lists</button>
         </div>
       </header>
 
@@ -1466,6 +1472,7 @@
   <script src="/assets/js/operations-orders.js"></script>
   <script src="/assets/js/workflow-enhancements.js"></script>
   <script src="/assets/js/workdrive.js"></script>
+<script src="/assets/js/workspace.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
