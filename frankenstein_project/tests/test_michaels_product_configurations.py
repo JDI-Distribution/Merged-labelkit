@@ -188,6 +188,12 @@ class MichaelsConfigurationTests(unittest.TestCase):
         self.assertEqual(1, len(table.inserted))
         self.assertNotEqual(table.updated[0]["UNIQUE_KEY"], table.inserted[0]["UNIQUE_KEY"])
         self.assertFalse(table.deleted)
+        self.assertTrue(all(row['id'] for row in saved))
+        from labelkit.product_store import _datastore_row_to_product
+        from labelkit.routes.reference import _check_revision
+        from labelkit.runtime import reference_revision
+        reread = _dedupe_product_master_rows([_datastore_row_to_product(row) for row in table.rows])
+        _check_revision({'expected_revision': reference_revision(saved)}, reread)
 
 
 if __name__ == "__main__":

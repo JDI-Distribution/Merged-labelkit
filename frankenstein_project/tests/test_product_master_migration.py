@@ -371,12 +371,18 @@ class _FakeTable:
 
     def update_rows(self, rows):
         self.updated.extend(rows)
+        for value in rows:
+            next(row for row in self.rows if row['ROWID'] == value['ROWID']).update(value)
 
     def insert_rows(self, rows):
         self.inserted.extend(rows)
+        for value in rows:
+            row_id = str(max((int(row['ROWID']) for row in self.rows), default=100) + 1)
+            self.rows.append({**value, 'ROWID': row_id})
 
     def delete_rows(self, row_ids):
         self.deleted.extend(row_ids)
+        self.rows[:] = [row for row in self.rows if row['ROWID'] not in row_ids]
 
 
 class ProductMasterDatastoreWriteTests(unittest.TestCase):

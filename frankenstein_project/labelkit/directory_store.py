@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException, Request
-from labelkit.catalyst import replace_rows
+from labelkit.catalyst import get_raw_rows, replace_rows
 
 from labelkit.audit_log import _dc_row_key
 from labelkit.reference_data import (
@@ -145,7 +145,7 @@ def _datastore_save_dc_rows(
     try:
         replace_rows(table_service, normalized, key=_dc_row_key, decode=_datastore_row_to_dc,
                      encode=lambda row: _dc_to_datastore_row(row, include_storefront=include_storefront))
-        return normalized
+        return _dedupe_dc_directory_rows([_datastore_row_to_dc(row) for row in get_raw_rows(table_service)])
     except Exception as exc:
         _raise_datastore_unavailable(table_name, "write to it", exc)
 

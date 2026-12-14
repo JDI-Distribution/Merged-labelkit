@@ -19,6 +19,19 @@ from labelkit.runtime import reference_revision
 
 
 class AuditRegressions(unittest.TestCase):
+    def test_directory_save_revision_includes_datastore_assigned_ids(self):
+        from test_product_master_migration import _FakeTable
+        from labelkit.directory_store import _datastore_save_dc_rows, _datastore_row_to_dc
+        from labelkit.reference_data import _dedupe_dc_directory_rows
+        table = _FakeTable([])
+        with patch('labelkit.directory_store._dc_datastore_table_named', return_value=table):
+            saved = _datastore_save_dc_rows(None, [{'storefront': 'QA', 'dc': 'QA-ONLY',
+                'address_type': 'SHIP_TO', 'address': 'QA TEST ONLY'}], 'mpl_directory', 'datastore',
+                include_storefront=True)
+        reread = _dedupe_dc_directory_rows([_datastore_row_to_dc(row) for row in table.rows])
+        self.assertTrue(saved[0]['id'])
+        reference._check_revision({'expected_revision': reference_revision(saved)}, reread)
+
     def test_shared_render_worker_preserves_all_three_document_types_and_reports_failures(self):
         for kit, worker, renderer in (
             ('kehe_pallet_label', jobs.run_kehe_pallet_label_render_job, 'render_kehe_pallet_label_pdf'),

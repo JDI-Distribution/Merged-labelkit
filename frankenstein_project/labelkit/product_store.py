@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException, Request
-from labelkit.catalyst import replace_rows
+from labelkit.catalyst import get_raw_rows, replace_rows
 
 from labelkit.audit_log import _product_row_key
 from labelkit.reference_data import (
@@ -141,7 +141,7 @@ def _datastore_save_product_rows(
     try:
         replace_rows(table_service, normalized, key=_product_row_key, decode=_datastore_row_to_product,
                      encode=lambda row: _product_to_datastore_row(row, include_storefront=include_storefront))
-        return normalized
+        return _dedupe_product_master_rows([_datastore_row_to_product(row) for row in get_raw_rows(table_service)])
     except Exception as exc:
         _raise_datastore_unavailable(table_name, "write to it", exc)
 
