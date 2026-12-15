@@ -96,8 +96,19 @@ summary::-webkit-details-marker { display:none; }
 .kit-choice-btn:hover { transform:none; box-shadow:0 4px 16px #182d3d0c; }
 .kit-choice-copy strong { font-size:21px; }
 .kit-choice-description { font-size:14px; line-height:1.5; }
-.home-quick-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:16px; }
-.home-quick-actions h3 { width:100%; font-size:18px; font-weight:600; }
+.home-quick-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; width:100%; margin-top:16px; }
+.home-quick-actions h3 { grid-column:1/-1; font-size:18px; font-weight:600; }
+.home-quick-actions > button.btn-secondary { display:flex; align-items:center; gap:14px; min-height:80px; padding:16px; text-align:left; }
+.home-quick-actions svg { width:26px; height:26px; flex-shrink:0; color:#17324a; }
+.home-quick-actions strong,.home-quick-actions small { display:block; }
+.home-quick-actions strong { font-size:14px; }
+.home-quick-actions small { margin-top:4px; font-size:12px; color:var(--ui-muted); }
+#home-quick-status { grid-column:1/-1; color:#ad263b; font-size:13px; }
+#home-quick-status:empty { display:none; }
+.directory-shared-origin { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:12px 16px; border:1px solid var(--ui-border); border-radius:var(--ui-radius); background:#fff; font:13px/1.5 var(--ui-font); }
+.directory-shared-origin > div { flex:1 1 260px; min-width:0; overflow-wrap:anywhere; }
+.directory-shared-origin span,.directory-shared-origin strong { display:block; }
+.directory-shared-origin span { color:var(--ui-muted); font-size:12px; }
 body:is([data-module="michaels"],[data-module="kehe"]) .upload-page { background:var(--ui-bg); padding:24px; gap:20px; }
 :is(.module-header-card,.module-surface-card,.operations-panel,.b2b-card,.b2b-preview-card) { background:#fff; border:1px solid var(--ui-border); border-radius:var(--ui-radius); box-shadow:none; }
 .upload-intro,.operations-hero { padding:0; border:0; background:transparent; box-shadow:none; border-radius:0; }
@@ -311,6 +322,7 @@ body[data-module="operations"] .operations-workspace-page .btn-generate { backgr
   .operations-action-bar { left:0; }
   .selection-page,.operations-workspace-page { padding:20px 16px 110px; }
   .kit-choice-grid { grid-template-columns:1fr; }
+  .home-quick-actions { grid-template-columns:1fr; }
   .kit-choice-btn { min-height:180px; }
   body:is([data-module="michaels"],[data-module="kehe"]) .upload-page { padding:20px 16px; }
   .step-block { padding:16px; }

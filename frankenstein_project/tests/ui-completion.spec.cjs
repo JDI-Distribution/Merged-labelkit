@@ -1,4 +1,30 @@
 const {test,expect}=require('@playwright/test');
+
+for(const [name,selector] of [['Create Label','#b2b-template-gallery'],['Create Packing List','#document-editor-panel']]) {
+  test(`Home quick action ${name} initializes and opens its document workspace`,async({page})=>{
+    await page.goto('/#home');
+    await page.locator('.home-quick-actions').getByRole('button',{name,exact:true}).click();
+    await expect(page.locator('#operations-workspace-page')).toBeVisible();
+    await expect(page.locator('#kit-selection')).toBeHidden();
+    await expect(page.locator(selector)).toBeVisible();
+    expect(await page.evaluate(()=>selectedKit)).toBe('operations');
+    expect(await page.evaluate(()=>orderDocumentsState.initialized)).toBe(true);
+    if(name==='Create Label')expect(await page.locator('#b2b-template-gallery input[type="checkbox"]').count()).toBeGreaterThan(0);
+    else await expect(page.locator('#btn-operations-review-continue')).toBeVisible();
+  });
+}
+
+test('Directory shared origin summary and direct editing remain available',async({page})=>{
+  await page.goto('/#home/shared-directory');
+  const summary=page.getByRole('region',{name:'Shared Ship From',exact:true});
+  await expect(summary).toBeVisible();
+  await expect(page.locator('#mpl-shared-origin-address')).not.toHaveText('Loading shared origin…');
+  const edit=summary.getByRole('button',{name:'Edit shared origin',exact:true});
+  await edit.click();
+  await expect(page.locator('#mpl-directory-editor-modal')).toHaveClass(/is-edit-mode/);
+  await page.locator('#mpl-directory-editor-modal .editor-toolbar').getByRole('button',{name:'Close',exact:true}).click();
+  await expect(edit).toBeFocused();
+});
 test('manual label missing configuration offers recovery instead of asking for an unavailable product',async({page})=>{
   await page.route('**/api/mpl/product-master',r=>r.fulfill({json:{rows:[],revision:'QA-empty'}}));
   await page.goto('/#operations');

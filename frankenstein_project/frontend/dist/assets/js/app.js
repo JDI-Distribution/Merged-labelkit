@@ -951,6 +951,7 @@
     if (normalizeAppRoute(getRouteFromHash()) !== normalized) return;
     hideAllRouteViews({ keepTiHi: routeSubpath(normalized).startsWith('tihi/') });
     await showRouteView(normalized);
+    if (normalizeAppRoute(getRouteFromHash()) !== normalized) return;
     window.LabelKitWorkspace?.didNavigate(normalized);
   }
 

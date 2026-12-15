@@ -38,6 +38,24 @@
     updateWorkspaceOrderCount();
     await loadOrderDocuments();
   };
+  window.openQuickDocument = async (button,mode) => {
+    button.disabled=true;
+    button.setAttribute('aria-busy','true');
+    const status=document.getElementById('home-quick-status');
+    status.textContent='';
+    try {
+      await navigateToRoute('operations');
+      if(getCurrentPage()!=='operations' || getRouteFromHash()!=='operations')return;
+      if(mode==='labels')openOperationsCustomLabels();
+      else await openOperationsCustomMpl();
+    } catch {
+      status.textContent='Could not open the document workspace. Please try again.';
+      setStatus(status.textContent,'error');
+    } finally {
+      button.disabled=false;
+      button.removeAttribute('aria-busy');
+    }
+  };
   let loadingRecent = false;
   window.loadHomeRecentWork = async () => {
     if (loadingRecent || document.getElementById('app-shell').classList.contains('auth-locked')) return;

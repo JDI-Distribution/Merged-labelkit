@@ -2,6 +2,7 @@
 (() => {
   const selection = new Set();
   let visible = [], rows = [], busy = false, localTest = false, mode = 'save';
+  let historyLoading = false, historyRequest = 0;
   let pendingOrderForm = null, pendingOrderNames = [];
   const orderNames = new Map();
   const orderNameKey = order => `${order.order_number}|${order.record_id || order.reviewed_order?.id || ''}`;
@@ -34,7 +35,7 @@
         const date = value.updated_at || value.created_at;
         const review = !value.file_id && row.reviewRequired !== false ? `<label class="transfer-review"><input type="checkbox" data-workdrive-reviewed="${index}" ${row.reviewed ? 'checked' : ''} ${busy ? 'disabled' : ''}> I reviewed this generated file</label>` : '';
         return `<tr data-transfer-state="${escape(value.state)}" ${previousFilter && previousFilter !== value.state ? 'hidden' : ''}><td><strong>${escape(value.filename || row.name)}</strong><small>${escape(value.source?.order_folder_name || value.reference || value.kind || '')}</small>${review}${row.error ? `<p class="transfer-error" role="status">${escape(row.error)}</p>` : ''}</td><td><span class="status-tag ${value.file_id ? 'success' : 'needs-review'}">${escape(status)}</span></td><td><time datetime="${escape(date)}" title="${escape(date)}">${escape(formatDateTime(date))}</time><small>${escape(value.actor?.name || value.actor?.email || '—')}</small></td><td><a class="btn-secondary" href="${escape(link)}" target="_blank" rel="noopener">${value.url ? (value.simulated ? 'Open local test file' : 'Open in WorkDrive') : 'Preview generated file'}</a>${value.intent === 'move' && value.state !== 'moved' ? `<button class="btn-secondary" type="button" onclick="workdriveResumeMove(${index})">Resume move</button>` : ''}</td></tr>`;
-      }).join('') || '<tr><td colspan="4" class="empty-row">No WorkDrive transfers yet.</td></tr>'}</tbody></table></div>`;
+      }).join('') || `<tr><td colspan="4" class="empty-row">${historyLoading ? 'Loading WorkDrive transfers…' : 'No WorkDrive transfers yet.'}</td></tr>`}</tbody></table></div>`;
   }
   function render() {
     if (mode === 'order_details') {
@@ -82,6 +83,8 @@
     changed();
   }
   function open(nextRows, action) {
+    historyRequest += 1;
+    historyLoading = action === 'history';
     rows = nextRows; mode = action;
     modal().classList.toggle('workdrive-history-page', action === 'history');
     modal().setAttribute('role', action === 'history' ? 'region' : 'dialog');
@@ -203,13 +206,16 @@
     if (busy || isOpen()) return;
     if (!location.hash.endsWith('/transfers')) return navigateToRoute(`${getCurrentPage()}/transfers`);
     open([], 'history');
-    busy = true; render();
+    const request = historyRequest;
+    const current = () => request === historyRequest && mode === 'history' && isOpen();
+    message('Loading WorkDrive transfers…');
     try {
       const data = await api('/transfers');
+      if (!current()) return;
       rows = data.transfers.map(transfer => ({transfer, id: transfer.source?.id, name: transfer.filename}));
       message('Saved files and unfinished transfers. Review pending files before retrying. Use Saved Packing Lists to start a new move.');
-    } catch (error) { message(error.message); }
-    finally { busy = false; render(); }
+    } catch (error) { if (current()) message(error.message); }
+    finally { if (current()) { historyLoading = false; render(); } }
   };
   window.workdriveResumeMove = index => {
     rows = [rows[index]]; mode = 'move';
@@ -321,8 +327,8 @@
     } finally { button.disabled = false; }
   };
   window.LabelKitWorkDriveUI = {
-    isBusy: () => busy && mode !== 'history',
-    close: () => { if (!busy || mode === 'history') modal().classList.remove('visible'); },
+    isBusy: () => busy,
+    close: () => { if (!busy) { historyRequest += 1; modal().classList.remove('visible'); } },
     closeHistory: () => { if (mode === 'history' && !location.hash.endsWith('/transfers')) modal().classList.remove('visible'); },
   };
 })();

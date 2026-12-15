@@ -137,9 +137,10 @@
       </div>
       <div class="home-quick-actions" aria-label="Quick actions">
         <h3>Quick actions</h3>
-        <button type="button" class="btn-secondary" onclick="openOperationsCustomLabels()">Create Label</button>
-        <button type="button" class="btn-secondary" onclick="openOperationsCustomMpl()">Create Packing List</button>
-        <button type="button" class="btn-secondary" onclick="workspaceNavigate('saved')">Saved Packing Lists</button>
+        <button type="button" class="btn-secondary" aria-label="Create Label" onclick="openQuickDocument(this, 'labels')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7.5" cy="7.5" r="1"/></svg><span><strong>Create Label</strong><small>Choose a template and product</small></span></button>
+        <button type="button" class="btn-secondary" aria-label="Create Packing List" onclick="openQuickDocument(this, 'mpl')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg><span><strong>Create Packing List</strong><small>Start a manual packing list</small></span></button>
+        <button type="button" class="btn-secondary" aria-label="Saved Packing Lists" onclick="workspaceNavigate('saved')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h7l2 2h9v13H3zM3 6V3h7l2 3"/></svg><span><strong>Saved Packing Lists</strong><small>Open or manage saved work</small></span></button>
+        <p id="home-quick-status" role="alert"></p>
       </div>
       <section class="home-recent-work" aria-labelledby="home-recent-title"><h3 id="home-recent-title">Recent saved packing lists</h3><p id="home-recent-status" role="status">Open saved work to retrieve existing drafts.</p><div id="home-recent-list"></div><button class="btn-secondary" type="button" onclick="loadHomeRecentWork()">Refresh recent work</button></section>
     </div>
@@ -1045,10 +1046,6 @@
             <div class="kehe-product-master-title">Address data</div>
             <div class="kehe-product-master-subtitle">
               <span>Ship From is applied automatically.</span>
-              <span>Shared Ship From · Applied automatically · <strong id="mpl-shared-origin-address">Loading shared origin…</strong></span>
-              <span class="product-master-origin-actions">
-                <button class="btn-secondary product-master-action" type="button" aria-label="Edit shared origin" onclick="openSharedMplDirectoryEditor()">Edit shared origin</button>
-              </span>
             </div>
           </div>
           <div class="product-master-command-actions" aria-label="Customer Directory actions">
@@ -1071,6 +1068,10 @@
           <input class="hidden" id="dc-directory-excel-input" type="file" accept=".xlsx,.xlsm,.csv" onchange="handleExcelImportFile('dc-directory', this)">
         </div>
 
+        <section class="directory-shared-origin" aria-label="Shared Ship From">
+          <div><span>Shared Ship From · Applied automatically</span><strong id="mpl-shared-origin-address">Loading shared origin…</strong></div>
+          <button class="btn-secondary" type="button" aria-label="Edit shared origin" onclick="openSharedMplDirectoryEditor()">Edit shared origin</button>
+        </section>
         <div class="table-filter-toolbar" aria-label="Customer directory filters">
           <label class="table-filter-control table-filter-control--search">
             <span>Search directory</span>

@@ -4,6 +4,36 @@ const transfer = (source, reference='000123') => ({id:source==='B'?'b'.repeat(64
   state:'prepared', kind:'packinglist', filename:`Packinglist_${reference}_User_2026-12-14.pdf`, reference,
   actor:{name:'Warehouse User',email:'warehouse@example.test'},created_at:'2026-12-14T12:00:00-08:00'});
 
+for(const action of ['save','move']) {
+ test(`a pending history read cannot block or overwrite a new ${action} review`,async({page})=>{
+  let arrived,release;
+  const requested=new Promise(resolve=>arrived=resolve),gate=new Promise(resolve=>release=resolve);
+  const draft={id:'QA-history-race',name:'QA current packing list',order_number:'QA-123',revision:1,status:'APPROVED'};
+  await page.route('**/api/kehe/mpl-drafts',r=>r.fulfill({json:{drafts:[draft]}}));
+  await page.route('**/api/workdrive/transfers',async r=>{
+   arrived();await gate;
+   await r.fulfill(action==='save'?{json:{transfers:[{...transfer('old'),filename:'QA old history file.pdf'}]}}:{status:503,json:{detail:'QA history unavailable'}});
+  });
+  await page.route('**/api/workdrive/status',r=>r.fulfill({json:{ready:true,local_test:true}}));
+  await page.route('**/api/workdrive/saved/*/prepare',r=>r.fulfill({json:transfer('current')}));
+  await page.goto('/#home');
+  await page.locator('[data-workspace="transfers"]').click();await requested;
+  await expect(page.locator('#workdrive-message')).toHaveText('Loading WorkDrive transfers…');
+  await page.locator('[data-workspace="saved"]').click();
+  await expect(page.locator('#saved-mpl-body')).toContainText(draft.name);
+  await page.locator('#saved-mpl-body summary').click();
+  await page.getByRole('button',{name:action==='save'?'Save to WorkDrive':'Move to WorkDrive',exact:true}).filter({visible:true}).click();
+  await expect(page.locator('#workdrive-title')).toHaveText(action==='save'?'Save generated files to WorkDrive':'Move generated packing lists to WorkDrive');
+  await expect(page.locator('#workdrive-items')).toContainText('Packinglist_');
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/workdrive/transfers'));release();await response;
+  await expect(page.locator('#workdrive-title')).toHaveText(action==='save'?'Save generated files to WorkDrive':'Move generated packing lists to WorkDrive');
+  await expect(page.locator('#workdrive-items')).not.toContainText('QA old history file');
+  await expect(page.locator('#workdrive-message')).not.toContainText('QA history unavailable');
+  expect(await page.evaluate(()=>LabelKitWorkspace.currentRoute())).toBe('operations/saved');
+  await expect(page.locator('#workdrive-run')).toBeEnabled();
+ });
+}
+
 test('Analytics standardized storefront wins and shared marketplaces require a brand choice',async({page})=>{
  await page.goto('/#operations');
  const names=await page.evaluate(()=>[
@@ -12,6 +42,24 @@ test('Analytics standardized storefront wins and shared marketplaces require a b
   orderStorageDetails({storefront:'Bakell.com / Brewglitter.com on Amazon',standardized_storefront:'Amazon'}),
  ]);
  expect(names.map(item=>[item.brand,item.storefront])).toEqual([['BA','Michaels'],['BG','Brewglitter'],['','Amazon']]);
+});
+
+test('checking unfinished history saves still locks navigation during a real transfer request',async({page})=>{
+ let arrived,release;
+ const requested=new Promise(resolve=>arrived=resolve),gate=new Promise(resolve=>release=resolve);
+ await page.route('**/api/workdrive/transfers',r=>r.fulfill({json:{transfers:[transfer('QA-history')]}}));
+ await page.route('**/api/workdrive/transfers/*/save',async r=>{
+  arrived();await gate;await r.fulfill({json:{...transfer('QA-history'),state:'saved',file_id:'QA-file'}});
+ });
+ await page.goto('/#home/transfers');
+ await page.locator('[data-workdrive-reviewed="0"]').check();
+ await page.locator('#workdrive-run').click();await requested;
+ await page.locator('[data-workspace="home"]').click();
+ await expect(page).toHaveURL(/#home\/transfers$/);
+ await expect(page.locator('#workdrive-dialog')).toBeVisible();
+ expect(await page.evaluate(()=>LabelKitWorkDriveUI.isBusy())).toBe(true);
+ release();
+ await expect(page.locator('#workdrive-message')).toContainText('1 saved');
 });
 
 test('order-file duplicate choices are explicit and submitted with the reviewed existing file',async({page})=>{
