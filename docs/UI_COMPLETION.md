@@ -5,6 +5,15 @@ reference is `0189247`. No backend, API contract, permissions, configuration,
 matching, calculations, lifecycle, document renderer or WorkDrive execution
 source changed in this review. Deployment is Development only.
 
+Verified release: **2026.12.14-ui.4**, application source **592e359**, Development
+deployment **27327000000543017**. The exact packaged image passed **88 browser
+tests**, with five unavailable-fixture cases skipped and zero failures. All 53
+tracked frontend files match the live deployment (the HTML comparison accounts
+for the server's existing cache-version injection). Authenticated Chrome checks
+passed for Home, Product Master, Directory, Saved Work and WorkDrive Transfers;
+protected APIs reject unauthenticated requests. Memory/disk/port remain
+2048/256/9000. Production was not deployed or changed.
+
 ## Changes and retained behavior
 
 | Area | Result |

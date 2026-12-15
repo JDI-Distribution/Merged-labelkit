@@ -114,7 +114,7 @@ maintained and checked without deploying to Production.
 ## Verification and delivery
  (brief 20–23)
 
-- [ ] Capture before/after evidence for the remaining changed screens and states.
+- [x] Capture before/after evidence for the remaining changed screens and states.
 - [ ] Test actual browser zoom, keyboard/focus paths and contrast, in addition to
   the previously tested desktop/tablet/phone sizes.
 - [x] Expand controlled before/after output comparisons across Michaels, KeHE,
@@ -123,11 +123,11 @@ maintained and checked without deploying to Production.
 - [x] Resolve or explicitly report the five previously skipped fixture cases:
   original multi-order ZIP bytes, cross-order state, failed/ambiguous lookup
   recovery, label approval ownership, and inline SKU creation/retry/rematching.
-- [ ] Verify local and cloud profile behavior, authentication boundaries and
+- [x] Verify local and cloud profile behavior, authentication boundaries and
   identical UI assets; keep local test transfers local and preserve live WorkDrive.
-- [ ] Build Docker before Git push/deployment; verify the tested image identity,
+- [x] Build Docker before Git push/deployment; verify the tested image identity,
   deploy Development only and perform authenticated read-only acceptance.
-- [ ] Deliver exact file/function changes, reusable components, screenshots,
+- [x] Deliver exact file/function changes, reusable components, screenshots,
   functional/output/accessibility results and remaining issues. Backend-dependent
   recommendations must be documented and left unimplemented.
 
