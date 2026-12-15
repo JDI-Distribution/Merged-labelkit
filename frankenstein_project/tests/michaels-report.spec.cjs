@@ -68,6 +68,19 @@ test('report filters, natural sorting, serials and CSV follow the same view',asy
  await expect(page.locator('#btn-export-report')).toBeDisabled();
 });
 
+test('matching report is reachable from batch details with matched and missing-file counts',async({page})=>{
+ await page.setViewportSize({width:1366,height:768});
+ await openReport(page,reportState());
+ await expect(page.locator('#michaels-visible-report-summary')).toContainText('Matched');
+ await expect(page.locator('#michaels-visible-report-summary')).toContainText('Shipping labels needed');
+ await page.getByRole('button',{name:'View matching report',exact:true}).click();
+ await expect(page.locator('#michaels-report-search')).toBeFocused();
+ const bounds=await page.locator('#match-panel').boundingBox();
+ expect(bounds.y).toBeLessThan(130);
+ await expect(page.locator('#match-table-body')).toContainText('XML match needed');
+ await expect(page.locator('#match-table-body')).toContainText('Shipping label needed');
+});
+
 test('report controls fit mobile and reset when leaving Michaels',async({page},info)=>{
  const state=reportState();await openReport(page,state);
  await page.locator('#michaels-report-status').selectOption('XML match needed');

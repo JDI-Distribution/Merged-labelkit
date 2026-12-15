@@ -1764,12 +1764,12 @@
     }
     body.innerHTML = filtered.map(({ row, index }) => {
       const addressTypeLabel = directoryRoleLabel(row.address_roles);
-      const addressSummary = row.address ? firstLine(row.address) : 'Address missing';
+      const addressSummary = row.address ? row.address.replace(/\s+/g, ' ').trim() : 'Address missing';
       return `
       <article class="mpl-directory-card mpl-directory-row" data-directory-row-index="${index}">
         <button class="mpl-directory-row-main" type="button" onclick="openMplDirectoryEditor(${index})">
           <span class="directory-card-title">${escapeHtml(row.name || row.storefront || 'Unnamed record')}<small>${escapeHtml(row.storefront || 'No customer')} · ${escapeHtml(row.dc || 'No code')}</small></span>
-          <span class="directory-card-meta"><strong>${escapeHtml(addressTypeLabel)}</strong> · ${escapeHtml(addressSummary)}<small>One reusable address record</small></span>
+          <span class="directory-card-meta" title="${escapeHtml(row.address || 'Address missing')}"><strong>${escapeHtml(addressTypeLabel)}</strong><span class="directory-address-summary">${escapeHtml(addressSummary)}</span></span>
           <span class="directory-card-status">${escapeHtml(row.verification_status || (row.is_active ? 'ACTIVE' : 'INACTIVE'))}</span>
           <span class="directory-card-toggle" aria-hidden="true">View</span>
         </button>

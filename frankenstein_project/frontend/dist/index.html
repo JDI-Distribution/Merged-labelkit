@@ -91,6 +91,10 @@
       </div>
       <h2 class="selection-heading">LabelKit</h2>
       <p class="selection-subheading">Choose a workflow to prepare, validate, and print the right shipping documents.</p>
+      <section class="home-order-entry" aria-labelledby="home-order-title">
+        <h3 id="home-order-title">From Sales Order</h3>
+        <form onsubmit="openHomeOrders(event)"><label for="home-order-numbers">Sales order numbers</label><div><input id="home-order-numbers" required autocomplete="off" placeholder="72767, 72638, 73179"><button type="submit" class="btn-secondary">Load Orders</button></div><small>Separate with commas, spaces or new lines. Up to 100 orders.</small></form>
+      </section>
       <div class="selection-card">
         <div class="kit-choice-grid">
           <button class="kit-choice-btn michaels-choice" type="button" onclick="selectKit('michaels')">
@@ -137,6 +141,7 @@
         <button type="button" class="btn-secondary" onclick="openOperationsCustomMpl()">Create Packing List</button>
         <button type="button" class="btn-secondary" onclick="workspaceNavigate('saved')">Saved Packing Lists</button>
       </div>
+      <section class="home-recent-work" aria-labelledby="home-recent-title"><h3 id="home-recent-title">Recent saved packing lists</h3><p id="home-recent-status" role="status">Open saved work to retrieve existing drafts.</p><div id="home-recent-list"></div><button class="btn-secondary" type="button" onclick="loadHomeRecentWork()">Refresh recent work</button></section>
     </div>
   </section>
 
@@ -211,7 +216,8 @@
       </div>
 
       <section id="michaels-weekly" class="michaels-weekly" hidden aria-label="Michaels batch progress">
-        <div class="michaels-batch-heading"><label for="michaels-weekly-total">Total orders</label><button id="michaels-new-batch" class="btn-secondary" type="button" hidden>Start new batch</button></div>
+        <div class="michaels-batch-heading"><label for="michaels-weekly-total">Total orders</label><button id="michaels-view-report" class="btn-secondary" type="button" onclick="showMichaelsMatchingReport()">View matching report</button><button id="michaels-new-batch" class="btn-secondary" type="button" hidden>Start new batch</button></div>
+        <p id="michaels-visible-report-summary" role="status" aria-live="polite">Matched orders and missing XML or shipping labels appear in the matching report after processing.</p>
         <input id="michaels-weekly-total" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter total orders">
         <strong id="michaels-weekly-summary" hidden>0 orders completed</strong>
         <progress id="michaels-weekly-progress" hidden max="1" value="0" aria-label="Batch completed orders"></progress>
@@ -283,6 +289,7 @@
       </div>
 
       <div class="status-bar" id="status-bar"></div>
+      <p id="retailer-action-help" class="retailer-action-help" role="status"></p>
       <div class="refresh-warning" id="refresh-warning">⚠ Do not refresh or close this page while generating.</div>
     </div>
 
@@ -313,6 +320,7 @@
           <button class="btn-secondary disabled" id="btn-export-report" onclick="exportReport()" disabled>Export for Excel</button>
         </div>
       </div>
+      <p id="retailer-preview-help" class="retailer-action-help"></p>
       <div class="match-summary" id="match-summary">
         <div class="match-pill">
           <strong>Waiting for run</strong>
@@ -477,6 +485,7 @@
                 <details class="b2b-selection-overrides" id="b2b-selection-overrides" open ontoggle="if(typeof rememberB2BOverrideState === 'function') rememberB2BOverrideState(this)">
                   <summary><span><strong>Manual label setup</strong><small>Choose a customer, product, packaging level, destination, and template.</small></span><span class="b2b-override-action">Set up label</span></summary>
                 <section class="b2b-template-gallery hidden" id="b2b-template-gallery" aria-label="Label template gallery">
+                  <ol class="label-setup-stages" aria-label="Manual label stages"><li>Select Template</li><li>Configure Label</li><li>Preview &amp; Generate</li></ol>
                   <div class="b2b-template-gallery-heading">
                     <div><strong>Select Template</strong><small>Select one or more labels, then configure a product.</small></div>
                     <span class="b2b-template-gallery-count" id="b2b-template-gallery-count">0 templates</span>
@@ -510,6 +519,10 @@
                 </div>
                 </details>
                 <div class="b2b-template-summary" id="b2b-template-summary">Select a customer and configuration.</div>
+                <div id="b2b-setup-recovery" class="label-setup-recovery hidden">
+                  <button type="button" class="btn-secondary" onclick="showB2BTemplateGallery()">Change Template</button>
+                  <button type="button" class="btn-secondary hidden" id="b2b-missing-product-master" onclick="openSharedProductMaster()">Open Product Master</button>
+                </div>
               </section>
 
               <div class="b2b-workbench-grid">
@@ -1144,6 +1157,7 @@
           <div class="editor-title">Saved Master Packing Lists</div>
           <div class="kehe-product-master-subtitle">Open a saved MPL draft in the existing editor.</div>
         </div>
+        <button class="btn-secondary" type="button" onclick="openOperationsCustomMpl()">New Packing List</button>
         <button class="btn-secondary" onclick="closeSavedMplModal()">Close</button>
       </div>
       <div class="editor-body">
@@ -1161,6 +1175,7 @@
               <option value="APPROVED">Approved</option>
             </select>
           </label>
+          <label class="table-filter-control"><span>Customer</span><select id="saved-mpl-customer-filter" onchange="renderSavedMplList()"><option value="">All customers</option></select></label>
           <label class="table-filter-control">
             <span>Created by</span>
             <input id="saved-mpl-created-by-filter" type="search" placeholder="Name or email" oninput="renderSavedMplList()">
@@ -1169,7 +1184,7 @@
             <span>Created date</span>
             <input id="saved-mpl-date-filter" type="date" onchange="renderSavedMplList()">
           </label>
-          <button class="btn-secondary table-filter-reset" type="button" onclick="clearTableFilters(renderSavedMplList, 'saved-mpl-search', 'saved-mpl-status-filter', 'saved-mpl-created-by-filter', 'saved-mpl-date-filter')">Clear filters</button>
+          <button class="btn-secondary table-filter-reset" type="button" onclick="clearTableFilters(renderSavedMplList, 'saved-mpl-search', 'saved-mpl-status-filter', 'saved-mpl-customer-filter', 'saved-mpl-created-by-filter', 'saved-mpl-date-filter')">Clear filters</button>
           <span class="table-filter-count" id="saved-mpl-filter-count" aria-live="polite"></span>
         </div>
         <div class="kehe-product-master-scroll">
@@ -1480,6 +1495,7 @@
   <script src="/assets/js/workflow-enhancements.js"></script>
   <script src="/assets/js/workdrive.js"></script>
 <script src="/assets/js/workspace.js"></script>
+<script src="/assets/js/ui-completion.js"></script>
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {

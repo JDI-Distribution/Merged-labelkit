@@ -228,14 +228,24 @@
       const selected = selectedIds.has(templateId);
       const editing = selected && templateId === b2bSelectedTemplateId;
       const type = b2bTemplateGalleryType(template);
-      return `<label class="b2b-template-gallery-card ${selected ? 'selected' : ''} ${editing ? 'editing' : ''}">
+      const unavailable = !!template.customer && !getB2BProductEntries(template.customer).length;
+      const displayName = {generic_1_4x6:'Generic Dual-Panel Label',generic_2barcode_4x6:'Generic Dual-Panel Barcode Label'}[template.renderer_key] || template.name || templateId;
+      return `<label class="b2b-template-gallery-card ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${unavailable ? 'needs-configuration' : ''}">
         <input type="checkbox" ${selected ? 'checked' : ''} onchange="selectB2BGalleryTemplate('${jsString(templateId)}', this.checked)">
-        <span class="b2b-template-gallery-copy"><small>${escapeHtml(template.customer || 'General')}</small><strong>${escapeHtml(template.name || templateId)}</strong><span>${escapeHtml(b2bTemplateGallerySize(template))} · ${escapeHtml(type === 'case' ? 'Case / pack' : type === 'inner' ? 'Inner pack' : type === 'pallet' ? 'Pallet' : 'Other')}</span></span>
-        <span class="b2b-template-gallery-state">${editing ? (getSelectedB2BProduct() ? 'Editing' : 'Active template') : selected ? 'Selected' : 'Select'}</span>
+        <span class="b2b-template-gallery-copy"><small>${escapeHtml(template.customer || 'General')}</small><strong>${escapeHtml(displayName)}</strong>${displayName !== template.name ? `<small>${escapeHtml(template.name)}</small>` : ''}<span>${escapeHtml(b2bTemplateGallerySize(template))} · ${escapeHtml(type === 'case' ? 'Case / pack' : type === 'inner' ? 'Inner pack' : type === 'pallet' ? 'Pallet' : 'Other')}</span>${unavailable ? '<small>No configured products for this customer</small>' : ''}</span>
+        <span class="b2b-template-gallery-state">${unavailable ? 'Needs configuration' : editing ? (getSelectedB2BProduct() ? 'Editing' : 'Active template') : selected ? 'Selected' : 'Select'}</span>
       </label>`;
     }).join('') : '<div class="b2b-template-gallery-empty">No templates match these filters. Clear one or more filters to see the full catalog.</div>';
     const count = document.getElementById('b2b-template-gallery-count');
     if (count) count.textContent = `${templates.length} shown · ${selectedIds.size} selected`;
+  }
+
+  function showB2BTemplateGallery() {
+    const gallery = document.getElementById('b2b-template-gallery');
+    gallery.dataset.expanded = 'true';
+    gallery.classList.remove('gallery-minimized');
+    document.getElementById('b2b-template-gallery-search').focus();
+    gallery.scrollIntoView({block:'start'});
   }
 
   function clearB2BTemplateGalleryFilters() {
@@ -1673,6 +1683,16 @@
     }
     const product = getSelectedB2BProduct();
     const levels = uniqueTextValues(groupEntries.map(entry => entry.row.packaging_level));
+    const gallery = document.getElementById('b2b-template-gallery');
+    if (!b2bSelectedTemplateIds.length) delete gallery.dataset.expanded;
+    gallery.classList.toggle('gallery-minimized', galleryMode && !!product && gallery.dataset.expanded !== 'true');
+    document.getElementById('b2b-setup-recovery').classList.toggle('hidden', !galleryMode || !b2bSelectedTemplateIds.length);
+    document.getElementById('b2b-missing-product-master').classList.toggle('hidden', !galleryMode || !hasCustomer || !!groups.length || !hasPermission('admin'));
+    productSelect.disabled = hasCustomer && !groups.length;
+    gallery.querySelectorAll('.label-setup-stages li').forEach((stage,index) => {
+      const current = !b2bSelectedTemplateIds.length ? 0 : !product ? 1 : 2;
+      if (index === current) stage.setAttribute('aria-current','step'); else stage.removeAttribute('aria-current');
+    });
     setNativeSelectOptions(document.getElementById('b2b-level-select'), levels, product?.packaging_level || '', levels.length ? 'Select packaging level' : 'No levels');
     setB2BSelectorVisibility('level', !!selectedGroup && !loadedOrder);
 
@@ -2046,6 +2066,8 @@
       ? 'Select template'
       : !b2bSelectedCustomer
       ? 'Select customer'
+      : isB2BTemplateGalleryMode() && !getB2BProductGroups().length
+        ? 'No compatible products configured'
       : !b2bSelectedGroupKey
         ? 'Select product'
         : !getSelectedB2BProduct()

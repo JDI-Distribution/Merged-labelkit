@@ -1175,6 +1175,7 @@ test('all printed label text is editable without catalog permissions and survive
   await page.selectOption('#b2b-product-select',first);
   await expect(editor.locator('[data-b2b-product-edit="label_header"]').first()).toHaveText('My Brand');
   await expect(editor.locator('[data-b2b-product-edit="description"]').first()).toHaveText('Print-only custom description');
+  await page.getByRole('button',{name:'Change Template',exact:true}).click();
   await page.getByRole('checkbox',{name:/GENERIC_1/}).check();
   await expect(editor.locator('[data-b2b-product-edit="description"]').first()).toHaveText(description);
   await page.getByRole('button',{name:'Previous label',exact:true}).click();

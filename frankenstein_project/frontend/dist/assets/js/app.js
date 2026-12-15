@@ -58,12 +58,12 @@
       headerName: 'KeHE / PFG North GS1 · LabelKit',
       headerSub: 'ASN XML-only SSCC-18 / GS1-128 labels',
       titleHtml: 'KeHE / PFG North GS1 · <span>LabelKit</span>',
-      description: 'Upload your KeHE ASN XML from Infocon to generate a print-ready PDF with one 4 × 6 GS1-128 label per pallet/carton. After each run, the generation report appears below the button and the label preview opens in a popup.',
+      description: 'Upload KeHE / PFG North ASN XML from Infocon. Review shipment information, prepare the required documents, then generate and preview the output.',
       generateTitle: 'Generate KeHE / PFG North Documents',
-      generateSubtitle: 'Create KeHE labels and documents from the uploaded XML.',
+      generateSubtitle: 'Prepare pack labels, packing lists, pallet labels or GS1 labels from the uploaded XML.',
       noteHtml: '<strong>Note:</strong> Upload multiple XML files only when multiple POs are being shipped together in the same shipment. Otherwise, upload a single XML file for the individual PO.',
-      xmlTitle: 'KeHE ASN File — XML',
-      xmlHintHtml: 'Upload your <strong>KeHE EDI 856 ASN XML</strong> file. The backend extracts SSCC-18 carton data and renders GS1 labels.',
+      xmlTitle: 'ASN File — XML',
+      xmlHintHtml: 'Upload your <strong>KeHE / PFG North EDI 856 ASN XML</strong> file. Use multiple files only for POs shipping together in the same shipment.',
       requiresPdf: false,
       endpoint: '/generate/kehe',
       outputName: 'kehe_gs1_labels.pdf',
@@ -529,7 +529,7 @@
     badge.textContent = state === 'saving' ? 'Saving packing list…'
       : state === 'saved' ? `Packing list saved${detail ? ` · ${detail}` : ''}`
       : state === 'error' ? 'Packing list save failed'
-      : 'Unsaved changes';
+      : activeKeheDocumentDraft?._saved_draft_id ? 'Unsaved changes' : 'Draft not saved';
   }
 
   let mplDraftSync = null;
@@ -2032,6 +2032,8 @@
     document.getElementById('workdrive-move-selected')?.classList.toggle('hidden', !canDelete);
     const search = String(document.getElementById('saved-mpl-search')?.value || '').trim().toLowerCase();
     const status = String(document.getElementById('saved-mpl-status-filter')?.value || '').trim().toUpperCase();
+    syncTableFilterOptions('saved-mpl-customer-filter', savedMplDrafts.map(draft=>draft.customer_code), 'All customers');
+    const customer = document.getElementById('saved-mpl-customer-filter').value;
     const creator = String(document.getElementById('saved-mpl-created-by-filter')?.value || '').trim().toLowerCase();
     const date = String(document.getElementById('saved-mpl-date-filter')?.value || '').trim();
     const filtered = savedMplDrafts.filter(draft => {
@@ -2040,6 +2042,7 @@
       const createdDate = String(draft.created_at || draft.updated_at || '').slice(0, 10);
       return (!search || haystack.includes(search))
         && (!status || String(draft.status || 'DRAFT').toUpperCase() === status)
+        && (!customer || draft.customer_code === customer)
         && (!creator || user.includes(creator))
         && (!date || createdDate === date);
     });
@@ -2051,7 +2054,7 @@
     window.workdriveSetVisible?.(filtered.filter(draft => !draft.storage_error).map(draft => draft.id));
     if (count) count.textContent = `${filtered.length} of ${savedMplDrafts.length}`;
     if (!savedMplDrafts.length) {
-      body.innerHTML = '<tr><td class="empty-row" colspan="6">No saved MPL drafts yet. Create an MPL, then use Save &amp; Generate PDF in the editor.</td></tr>';
+      body.innerHTML = '<tr><td class="empty-row" colspan="6">No saved packing lists yet. Use New Packing List to begin.</td></tr>';
       return;
     }
     if (!filtered.length) {

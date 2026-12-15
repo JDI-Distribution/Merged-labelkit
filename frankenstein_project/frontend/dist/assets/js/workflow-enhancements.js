@@ -465,7 +465,7 @@
     body.querySelector('.document-editor-warning-summary')?.remove();
     const panel = document.createElement('section');
     panel.className = 'workflow-warning-panel document-editor-warning-summary';
-    panel.innerHTML = `<header><strong>Document readiness</strong><button class="btn-secondary" type="button" onclick="openDocumentReadiness('mpl')">${result.ready ? 'Ready to print' : `${result.issues.length} review item(s)`}</button></header>`;
+    panel.innerHTML = `<header><strong>Document readiness</strong><button class="btn-secondary" type="button" onclick="openDocumentReadiness('mpl')">${result.ready ? 'Ready to print' : `${result.issues.length} review item(s)`}</button></header>${result.issues.length ? `<details><summary>Review document fields</summary><ul class="document-issue-list">${result.issues.map(issue=>`<li><span>${escapeHtml(issue.sku)} · ${escapeHtml(issue.message)}</span><button type="button" class="btn-secondary" onclick="reviewDocumentIssue('${jsString(issue.sku)}','${jsString(issue.message)}')">Review in document</button></li>`).join('')}</ul></details>` : '<p>No document readiness issues were found.</p>'}`;
     body.prepend(panel);
   };
 

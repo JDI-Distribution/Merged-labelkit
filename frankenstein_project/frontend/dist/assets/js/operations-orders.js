@@ -2,13 +2,28 @@
 let workspaceOrders={entries:[],active:0,busy:false,suspended:false,rollback:null};
 let workspaceLoadNumbers=null;
 const workspaceCopy=value=>JSON.parse(JSON.stringify(value));
+function workspaceOrderInput(value) {
+  const values=value.trim().split(/[,;\s]+/).filter(Boolean), numbers=[...new Set(values)];
+  return {numbers,duplicates:values.length-numbers.length,invalid:numbers.filter(number=>!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(number))};
+}
 
 function updateWorkspaceOrderCount() {
   cancelWorkspaceLoadChoice(false);
-  const values=document.getElementById('operations-sales-order-number').value.trim().split(/[,;\s]+/).filter(Boolean);
-  document.getElementById('operations-order-count').textContent=values.length
-    ? `${new Set(values).size} order(s) · ${values.length-new Set(values).size} duplicate(s) ignored`
+  const input=document.getElementById('operations-sales-order-number'),parsed=workspaceOrderInput(input.value);
+  document.getElementById('operations-order-count').textContent=parsed.numbers.length
+    ? `${parsed.numbers.length} order(s) · ${parsed.duplicates} duplicate(s) ignored${parsed.invalid.length ? ` · ${parsed.invalid.length} invalid` : ''}`
     : 'Separate order numbers with commas, spaces or new lines. Up to 100 orders.';
+  let tokens=document.getElementById('operations-order-tokens');
+  if(!tokens){tokens=document.createElement('div');tokens.id='operations-order-tokens';tokens.className='order-input-tokens';input.closest('form').appendChild(tokens);}
+  tokens.replaceChildren();
+  if(parsed.numbers.length>100)return;
+  parsed.numbers.forEach(number=>{
+    const button=document.createElement('button');button.type='button';
+    button.className=parsed.invalid.includes(number)?'order-input-token invalid':'order-input-token';
+    button.textContent=number+' ×';button.setAttribute('aria-label','Remove order '+number);
+    button.addEventListener('click',()=>{input.value=parsed.numbers.filter(value=>value!==number).join(', ');updateWorkspaceOrderCount();input.focus();});
+    tokens.appendChild(button);
+  });
 }
 function canSwitchWorkspaceOrder(packing=false) {
   return !workspaceOrders.busy && !orderDocumentsState.loading && !orderDocumentsState.approvingDocument
@@ -69,6 +84,7 @@ function workspaceOrderStatus(entry,index) {
 function renderWorkspaceOrderNavigation() {
   window.renderOperationsActionBar?.();
   const nav=document.getElementById('operations-order-navigation');if(!nav)return;
+  const overviewOpen=nav.querySelector('.order-review-overview')?.open;
   const {entries,active,suspended}=workspaceOrders;
   nav.classList.toggle('hidden',!entries.length);
   if(!entries.length)return;
@@ -76,12 +92,16 @@ function renderWorkspaceOrderNavigation() {
   nav.innerHTML=`<div class="operations-order-switcher"><button type="button" class="btn-secondary" aria-label="Previous order" onclick="switchWorkspaceOrder(${active-1})" ${blocked || suspended || active===0?'disabled':''}>← Previous order</button><label>${suspended?'Custom document':`Order ${active+1} of ${entries.length}`}<select aria-label="Current sales order" onchange="switchWorkspaceOrder(this.value)" ${blocked?'disabled':''}>${suspended?'<option value="" selected>Custom document — select an order to return</option>':''}${entries.map((item,index)=>`<option value="${index}" ${!suspended&&index===active?'selected':''}>${escapeHtml(item.number)} · ${workspaceOrderStatus(item,index)}</option>`).join('')}</select></label><button type="button" class="btn-secondary" aria-label="Next order" onclick="switchWorkspaceOrder(${active+1})" ${blocked || suspended || active===entries.length-1?'disabled':''}>Next order →</button></div>
     <div class="operations-order-batch-actions"><span>${entries.filter((item,index)=>workspaceOrderStatus(item,index)==='Ready').length} ready · ${entries.filter(item=>item.skip).length} skipped</span><label><input type="checkbox" aria-label="Skip current order" ${entry.skip?'checked':''} ${blocked||suspended?'disabled':''} onchange="skipWorkspaceOrder(this.checked)"> Skip this order</label>${entry.error || entry.status==='selection'?`<button class="btn-secondary" type="button" ${blocked?'disabled':''} onclick="switchWorkspaceOrder(${active},true)">Retry / choose record</button>`:''}<button type="button" class="btn-secondary" ${blocked?'disabled':''} onclick="downloadWorkspaceOrders()">Download approved orders ZIP</button><button type="button" class="btn-secondary" ${blocked?'disabled':' '} onclick="workdriveOrderDocuments()">Save approved orders to WorkDrive</button></div>
     ${entry.error&&!suspended?`<div class="operations-order-load-error" role="alert">${escapeHtml(entry.error)} <button type="button" class="btn-secondary" onclick="createWorkspaceManualOrder()" ${blocked?'disabled':''}>Create packing list manually</button></div>`:''}`;
+  nav.insertAdjacentHTML('beforeend',`<details class="order-review-overview" ${overviewOpen?'open':''}><summary>All ${entries.length} orders · customer and readiness</summary><div class="order-overview-scroll"><table class="workspace-table"><thead><tr><th>Order</th><th>Customer</th><th>Order lines</th><th>Status</th><th>Action</th></tr></thead><tbody>${entries.map((item,index)=>{
+    const state=index===active&&!suspended?orderDocumentsState:item.snapshot?.data.state;
+    return `<tr ${index===active&&!suspended?'aria-current="true"':''}><td>${escapeHtml(item.number)}</td><td>${escapeHtml(state?.customerName || 'Not loaded')}</td><td>${escapeHtml(state?.payload?.items?.length ?? '—')}</td><td>${escapeHtml(workspaceOrderStatus(item,index))}</td><td><button type="button" class="btn-secondary" ${blocked?'disabled':''} onclick="switchWorkspaceOrder(${index})">${index===active&&!suspended?'Current order':'Review order'}</button></td></tr>`;
+  }).join('')}</tbody></table></div></details>`);
 }
 async function loadOrderDocuments(event) {
   event?.preventDefault();
   if(!canSwitchWorkspaceOrder() || orderDocumentsState.selectingOrderInstance)return setStatus('Finish the current calculation or document review before loading another order.','info');
-  const numbers=[...new Set(document.getElementById('operations-sales-order-number').value.trim().split(/[,;\s]+/).filter(Boolean))];
-  if(!numbers.length || numbers.length>100 || numbers.some(number=>!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(number)))return setStatus('Enter up to 100 valid sales order numbers separated by commas, spaces or new lines.','error');
+  const parsed=workspaceOrderInput(document.getElementById('operations-sales-order-number').value),numbers=parsed.numbers;
+  if(!numbers.length || numbers.length>100 || parsed.invalid.length)return setStatus('Enter up to 100 valid sales order numbers separated by commas, spaces or new lines.','error');
   const hasWork=orderDocumentsState.payload || orderDocumentsState.mplDraft || orderDocumentsState.customMode || workspaceOrders.entries.some(entry=>entry.snapshot);
   if(hasWork){
     workspaceLoadNumbers=numbers;
