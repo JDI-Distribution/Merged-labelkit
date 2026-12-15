@@ -45,3 +45,21 @@ The earlier five unavailable order-fixture cases and browser-zoom limitation
 remain explicit in [UI_COMPLETION.md](UI_COMPLETION.md). The existing controlled
 52-PDF/130-page output comparison remains applicable to unchanged renderers;
 this change does not claim a new full output matrix run.
+
+## Follow-up cleanup
+
+Removed 33 unreferenced application CSS rules: 29 in `assets/css/b2b.css` and
+four in `assets/css/app.css`, relative to `frontend/dist/`. These styled the
+removed schematic template thumbnails and the replaced inline Directory editor
+(`b2b-template-gallery-preview*`, `directory-card-body`,
+`directory-card-editor-heading`, `directory-card-editor-actions` and obsolete
+edit/hide toggles). A search of tracked HTML, JavaScript, Python, JSON and tests
+found zero references before removal. Current popup-editor and document-sheet
+rules remain. No JavaScript functions, templates, migration tools or live assets
+were deleted. Nineteen focused UI/layout checks passed after the removal.
+
+Automatic approval review blocked the attempted deletion of two obsolete scratch
+scripts (`tmp/ui-completion/focus-debug.cjs`, `report-layout.cjs`) and generated
+cache/test-result directories. The command was rejected before execution with
+only 'blocked by policy'; those files remain. The earlier blocked mockup folders
+and preview shutdown were not retried through another mechanism.
