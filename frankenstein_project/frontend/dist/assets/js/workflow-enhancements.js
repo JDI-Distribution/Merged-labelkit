@@ -222,7 +222,7 @@
       const pages = pdf.numPages || 0;
       await pdf.destroy();
       return pages;
-    } catch (_err) { return 0; }
+    } catch { return 0; }
   }
   window.recordGeneratedOutput = async (key, details = {}) => {
     const pages = Number(details.pages || 0) || await pdfPages(details.blob);
@@ -331,26 +331,6 @@
     await openPreview();
   };
 
-  window.openLabelJobSummary = scope => {
-    const jobs = b2bOrderLabelJobs.length
-        ? window.LabelKitB2BOrderJobs.expandB2BTemplateJobs(b2bOrderLabelJobs)
-        : (getSelectedB2BProduct?.() ? (b2bSelectedTemplateIds || []).map(templateId => ({ print_selected: true, product: getSelectedB2BProduct(), template_id: templateId, run: b2bRunFields })) : []);
-    const groups = new Map();
-    jobs.forEach((job, index) => {
-      const sku = job.product?.sku || job.product?.customer_item_number || `Line ${index + 1}`;
-      const type = b2bLabelTemplates.find(template => template.template_id === job.template_id)?.name || job.template_id || 'Label';
-      const key = `${sku}|${type}`;
-      if (!groups.has(key)) groups.set(key, { sku, type, jobs: 0, copies: 0, selected: 0 });
-      const group = groups.get(key);
-      group.jobs += 1;
-      group.copies += Number(job.run?.copies || 1) * Math.max(1, Number(job.run?.carton_total || 1));
-      if (job.print_selected !== false) group.selected += 1;
-    });
-    document.getElementById('workflow-label-summary-body').innerHTML = groups.size ? `<table class="label-summary-table workspace-table"><thead><tr><th>SKU</th><th>Label type</th><th>Jobs</th><th>Selected</th><th>Estimated copies</th></tr></thead><tbody>${[...groups.values()].map(group => `<tr><td>${escapeHtml(group.sku)}</td><td>${escapeHtml(group.type)}</td><td>${group.jobs}</td><td>${group.selected}</td><td>${group.copies}</td></tr>`).join('')}</tbody></table>` : '<div class="empty-row">Load or select a label job first.</div>';
-    document.getElementById('workflow-label-summary-modal').dataset.scope = scope;
-    document.getElementById('workflow-label-summary-modal').classList.add('visible');
-  };
-  window.closeLabelJobSummary = () => document.getElementById('workflow-label-summary-modal')?.classList.remove('visible');
   window.useB2BProductForRun = () => {
     showReadiness('b2b');
     setStatus('The edited order values will be used for this label run only.', 'info');
@@ -458,10 +438,10 @@
     if (activeKeheDocumentType !== 'masterPackingList') return;
     const body = document.getElementById('document-editor-body');
     if (!body) return;
-    const draft = activeKeheDocumentDraft;
+    const draft = activeKeheDocumentDraft, revision = documentEditorRevision;
     let result;
     try { result = await getReadiness('mpl'); } catch (error) { setStatus(`Readiness check failed: ${error.message}`, 'error'); return; }
-    if (activeKeheDocumentDraft !== draft || activeKeheDocumentType !== 'masterPackingList' || !body.isConnected) return;
+    if (activeKeheDocumentDraft !== draft || documentEditorRevision !== revision || activeKeheDocumentType !== 'masterPackingList' || !body.isConnected) return;
     body.querySelector('.document-editor-warning-summary')?.remove();
     const panel = document.createElement('section');
     panel.className = 'workflow-warning-panel document-editor-warning-summary';

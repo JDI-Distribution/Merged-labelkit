@@ -281,15 +281,12 @@ def run_pipeline(
 ) -> Dict[str, Any]:
     if shipping_pdf_path:
         _status_log("Shipping PDF input was supplied but is ignored by the KeHE XML-only workflow.")
-    _ = ocr_dpi
 
     all_packs: List[Pack] = []
     seen_file_hashes: set[str] = set()
-    duplicate_files: List[str] = []
     for xp in xml_paths:
         fhash = _file_hash(xp) if Path(xp).exists() else xp
         if fhash in seen_file_hashes:
-            duplicate_files.append(Path(xp).name)
             continue
         seen_file_hashes.add(fhash)
         _status_log(f"Parsing XML: {xp}")

@@ -15,8 +15,8 @@ def build_pack_indexes(
 ]:
     """
     Return lookup maps for matching shipping-label OCR results to XML packs.
-    Exact tracking is preferred; PO/store fallbacks are only used when they
-    identify a single unambiguous pack.
+    Exact tracking is preferred; the store fallback is used only when it
+    identifies a single unambiguous pack.
     """
     by_tracking: Dict[str, Pack] = {}
     by_po: Dict[str, List[Pack]] = {}
@@ -92,7 +92,6 @@ def _match_pack(
     if norm_t and norm_t in by_tracking:
         return by_tracking[norm_t], f"Tracking={tracking}"
 
-    po_key = (po or "").strip()
     store_key = (store or "").strip()
 
     if store_key:
@@ -103,6 +102,17 @@ def _match_pack(
     return None, ""
 
 
+def _unused_packs(all_packs, used_pack_ssccs):
+    unused_packs: List[Pack] = []
+    seen_ssccs: set[str] = set()
+    for pack in all_packs:
+        if pack.sscc in used_pack_ssccs or pack.sscc in seen_ssccs:
+            continue
+        seen_ssccs.add(pack.sscc)
+        unused_packs.append(pack)
+    return unused_packs
+
+
 def _build_match_report(
     report_rows: List[Dict[str, Any]],
     all_packs: List[Pack],
@@ -111,13 +121,7 @@ def _build_match_report(
     output_order: str = "Uploaded PDF order",
     require_all_xml_packs: bool = True,
 ) -> Dict[str, Any]:
-    unused_packs: List[Pack] = []
-    seen_ssccs: set[str] = set()
-    for pack in all_packs:
-        if pack.sscc in used_pack_ssccs or pack.sscc in seen_ssccs:
-            continue
-        seen_ssccs.add(pack.sscc)
-        unused_packs.append(pack)
+    unused_packs = _unused_packs(all_packs, used_pack_ssccs)
 
     matched_pages = sum(1 for row in report_rows if row.get("status") == "matched")
     report = {
@@ -168,13 +172,7 @@ def _build_match_failure_message(
         lines.append("Duplicate shipping labels matched the same XML pack:")
         lines.extend(duplicate_messages)
 
-    unused_packs: List[Pack] = []
-    seen_ssccs: set[str] = set()
-    for pack in all_packs:
-        if pack.sscc in used_pack_ssccs or pack.sscc in seen_ssccs:
-            continue
-        seen_ssccs.add(pack.sscc)
-        unused_packs.append(pack)
+    unused_packs = _unused_packs(all_packs, used_pack_ssccs)
 
     if unused_packs:
         lines.append("XML packs with no matched shipping label:")

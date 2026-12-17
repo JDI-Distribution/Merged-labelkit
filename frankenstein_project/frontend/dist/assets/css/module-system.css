@@ -29,7 +29,8 @@
 .module-header-copy { min-width: 0; flex: 1; }
 /* Michaels and KeHE retain one shared workflow and receive the newer module shell. */
 body:is([data-module="michaels"], [data-module="kehe"]) .upload-page {
-  grid-template-columns: minmax(350px, 440px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "intro" "upload" "actions" "report";
   gap: 18px;
   padding: var(--workspace-block-gutter) var(--workspace-inline-gutter) 44px;
 }
@@ -83,11 +84,7 @@ body:is([data-module="michaels"], [data-module="kehe"]) :is(.step-block, .genera
   box-shadow: inset 0 3px 0 rgba(var(--module-rgb), 0.58), var(--shadow-sm);
 }
 
-body:is([data-module="michaels"], [data-module="kehe"]) .step-block {
-  gap: 14px;
-  padding: var(--module-card-padding);
-}
-
+body:is([data-module="michaels"], [data-module="kehe"]) .step-block,
 body:is([data-module="michaels"], [data-module="kehe"]) .generate-block {
   gap: 14px;
   padding: var(--module-card-padding);

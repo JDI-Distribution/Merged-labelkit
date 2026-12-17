@@ -458,7 +458,7 @@ def remote_overview(repository, key, owner):
                       run=None, saved_result_id=None)
         result['report'] = weekly_report(result, [], {})
     else:
-        head, manifest, result = read_remote(repository, key, owner, 'cloud-overview.json')
+        head, _, result = read_remote(repository, key, owner, 'cloud-overview.json')
     if lease_active(head) and head.get('active_result') and head['active_result'] != (result.get('run') or {}).get('result_id'):
         result['run'] = dict(result_id=head['active_result'], status='processing', output_path=None,
                              detail='Restoring saved progress and checking new files…')

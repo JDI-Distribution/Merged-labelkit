@@ -128,7 +128,7 @@ async def archive_orders(request: Request, manifest: str=Form(...), files: list[
             update_result_job(result_id,status='error',detail='The archive job could not start.')
             raise
         return dict(result_id=result_id)
-    except (ValueError,json.JSONDecodeError) as error:
+    except ValueError as error:
         if root:shutil.rmtree(root,ignore_errors=True)
         raise HTTPException(400,str(error)) from error
     finally:

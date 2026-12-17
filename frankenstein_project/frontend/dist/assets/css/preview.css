@@ -179,16 +179,14 @@
       .mpl-template-picker.locked,
       .mpl-brand-picker,
       .mpl-template-family-group { grid-template-columns: 1fr; }
-      .decopac-document-header,
-      .decopac-document-header > .mpl-brand-logo-wrap,
     }
     @media (max-width: 700px) {
       body > header { padding: 0 18px; }
-      .header-brand { padding-right: 12px; margin-right: 12px; }
+
       .header-app-sub { display: none; }
       .selection-page { padding: 20px; }
       .selection-shell { gap: 12px; transform: translateY(-6px); }
-      .selection-icon { width: 42px; height: 42px; }
+
       .selection-heading { font-size: 34px; line-height: 1.18; }
       .selection-subheading { font-size: 20px; margin: 0 0 8px; }
       .kit-choice-grid {
@@ -204,10 +202,7 @@
       .mpl-live-tihi-views { grid-template-columns: 1fr; }
       .mpl-template-family-choices { grid-template-columns: 1fr; }
       .mpl-brand-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .mpl-brand-banner {
-        align-items: flex-start;
-        flex-direction: column;
-      }
+
       .standard-mpl-letterhead {
         grid-template-columns: 1fr;
         gap: 10px;

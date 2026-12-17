@@ -36,9 +36,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN groupadd --system labelkit && useradd --system --gid labelkit --home-dir /app labelkit
 
-COPY --from=wheels /wheels /wheels
-# Match PYTHONDONTWRITEBYTECODE by keeping dependency installs source-only too.
-RUN python -m pip install --no-cache-dir --no-compile /wheels/* && rm -rf /wheels
+# Wheels are mounted for installation, so no wheel archive layer ships at runtime.
+RUN --mount=from=wheels,source=/wheels,target=/wheels \
+    python -m pip install --no-cache-dir --no-compile /wheels/*
 
 COPY --chown=labelkit:labelkit frankenstein_project/ ./
 RUN mkdir -p /app/.local && chown labelkit:labelkit /app/.local

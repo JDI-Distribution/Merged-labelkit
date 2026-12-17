@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 from labelkit.michaels_sessions import ExecutionState, SessionStore, digest
 from labelkit import michaels_weekly as weekly
-from test_michaels_sessions import pack, pdf, run
+from test_michaels_sessions import pack, run
 from michaels_fixtures import xml_fixture
 
 

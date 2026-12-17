@@ -112,21 +112,25 @@ async def render_b2b_labels(request: Request, payload: Dict[str, Any]) -> Respon
     return Response(content=result["pdf_bytes"], media_type="application/pdf", headers=headers)
 
 
-@router.post("/api/b2b/render-batch")
-async def render_b2b_label_batch(request: Request, payload: Dict[str, Any]) -> Response:
-    """Render every selected label job for one loaded order into a single PDF."""
+def _batch_pdf_response(request, payload, filename):
     _require_permission(request, "generate")
     try:
         pdf_bytes, pages, warnings = _render_b2b_batch_pdf(payload.get("jobs") or [])
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     headers = {
-        "Content-Disposition": 'inline; filename="b2b_order_labels.pdf"',
+        "Content-Disposition": f'inline; filename="{filename}"',
         "X-B2B-Page-Count": str(pages),
         "X-B2B-Warning-Count": str(len(warnings)),
         "Access-Control-Expose-Headers": "X-B2B-Page-Count, X-B2B-Warning-Count",
     }
     return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
+
+
+@router.post("/api/b2b/render-batch")
+async def render_b2b_label_batch(request: Request, payload: Dict[str, Any]) -> Response:
+    """Render every selected label job for one loaded order into a single PDF."""
+    return _batch_pdf_response(request, payload, "b2b_order_labels.pdf")
 
 
 @router.post("/api/b2b/render-batch-archive")
@@ -154,15 +158,4 @@ async def render_b2b_label_batch_archive(request: Request, payload: Dict[str, An
 @router.post("/api/partner/render-labels")
 async def render_partner_labels(request: Request, payload: Dict[str, Any]) -> Response:
     """Render every selected combined-customer order label in one PDF."""
-    _require_permission(request, "generate")
-    try:
-        pdf_bytes, pages, warnings = _render_b2b_batch_pdf(payload.get("jobs") or [])
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    headers = {
-        "Content-Disposition": 'inline; filename="customer_case_pack_labels.pdf"',
-        "X-B2B-Page-Count": str(pages),
-        "X-B2B-Warning-Count": str(len(warnings)),
-        "Access-Control-Expose-Headers": "X-B2B-Page-Count, X-B2B-Warning-Count",
-    }
-    return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
+    return _batch_pdf_response(request, payload, "customer_case_pack_labels.pdf")

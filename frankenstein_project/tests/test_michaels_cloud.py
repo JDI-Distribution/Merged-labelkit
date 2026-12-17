@@ -19,21 +19,10 @@ from michaels_fixtures import xml_fixture, shipping
 from server import app
 
 
-class Stream(io.BytesIO):
-    def raise_for_status(self): pass
-    def iter_content(self, size):
-        while data := self.read(size): yield data
 
 
 class Folder:
     def __init__(self, parent, key): self.parent, self.key, self.files = parent, key, {}
-    def to_dict(self): return {'id':self.key}
-    def upload_file(self, name, stream):
-        key=uuid.uuid4().hex; self.files[key]=stream.read(); return {'id':key}
-    def download_file(self, key): return self.files[key]
-    def get_file_stream(self, key): return Stream(self.files[key])
-    def delete_file(self, key): self.files.pop(key,None)
-    def delete(self): self.files.clear(); self.parent.folders.pop(self.key,None)
 
 
 class FakePlatform:
@@ -47,7 +36,7 @@ class FakePlatform:
     def stratus(self): return self
     def bucket(self,name): return self
     def put_object(self,key,stream):
-        prefix,part=key.split('/')
+        prefix,_=key.split('/')
         self.folders.setdefault(prefix,Folder(self,prefix)).files[key]=stream.read();return True
     def get_object(self,key): return self.folders[key.split('/')[0]].files[key]
     def delete_object(self,key):
@@ -66,14 +55,11 @@ class FakePlatform:
     def delete_rows(self,ids):
         with self.lock:
             self.db.executemany('DELETE FROM MichaelsTemporaryBatches WHERE ROWID=?',[(key,) for key in ids]); self.db.commit()
-    def create_folder(self,name):
-        key=uuid.uuid4().hex; self.folders[key]=Folder(self,key); return self.folders[key]
-    def folder(self,key): return self.folders[key]
 
 
-def test_claims_fence_replaced_worker_and_preserve_new_owner(tmp_path):
+def test_claims_fence_replaced_worker_and_preserve_new_owner():
     repo=CloudRepository(FakePlatform()); key=repo.create('owner')
-    token,head=repo.claim(key,'owner')
+    token,_=repo.claim(key,'owner')
     with pytest.raises(HTTPException) as busy: repo.claim(key,'owner')
     assert busy.value.status_code==409
     repo.mutate(key,'owner',lambda h:dict(h,lease=dict(token=token,until=0)))
@@ -167,7 +153,7 @@ def test_simultaneous_claims_allow_only_one_worker():
 
 
 def test_retry_after_lost_receipt_rejoins_existing_execution(tmp_path):
-    repo=CloudRepository(FakePlatform());key=repo.create('Local user');token,head=repo.claim(key,'Local user')
+    repo=CloudRepository(FakePlatform());key=repo.create('Local user');token,_=repo.claim(key,'Local user')
     result_id=uuid.uuid4().hex
     repo.insert(result_id,'Local user',dict(kind='result',visit=key),parent=key)
     repo.mutate(key,'Local user',lambda h:dict(h,active_result=result_id))
@@ -213,7 +199,7 @@ def test_http_partial_continue_rehydrates_on_other_instance_and_closes(tmp_path)
                     assert f'{number} of 3' in doc[2].get_text()
         assert client.get(url).json()['completed']==2
         before=len(platform.folders)
-        duplicate,state=submit([('pdf_files',('same.pdf',shipping(2),'application/pdf'))])
+        _,state=submit([('pdf_files',('same.pdf',shipping(2),'application/pdf'))])
         assert state['report']['summary']['new_packing_lists']==0
         assert state['report']['summary']['reused_packing_lists']==2
         assert client.get(url).json()['completed']==2

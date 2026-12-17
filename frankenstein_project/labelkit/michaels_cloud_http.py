@@ -34,28 +34,25 @@ def repository(request):
         return repo
 
 
+def _sweep(repo):
+    try:
+        cleanup_expired(repo)
+    except Exception:
+        LOGGER.exception('Temporary Michaels cleanup needs retrying.')
+
+
 def start(request, owner):
     repo = repository(request)
     key = repo.create_exclusive(owner)
     # Cleanup is independent of creating the user's batch; errors are logged and
     # closed rows remain available for a later cleanup attempt.
-    def sweep():
-        try:
-            cleanup_expired(repo)
-        except Exception:
-            LOGGER.exception('Temporary Michaels cleanup needs retrying.')
-    threading.Thread(target=sweep, daemon=True).start()
+    threading.Thread(target=_sweep, args=(repo,), daemon=True).start()
     return {'visit_id': key}
 
 
 def choices(request, owner):
     repo = repository(request)
-    def sweep():
-        try:
-            cleanup_expired(repo)
-        except Exception:
-            LOGGER.exception('Temporary Michaels cleanup needs retrying.')
-    threading.Thread(target=sweep,daemon=True).start()
+    threading.Thread(target=_sweep, args=(repo,), daemon=True).start()
     return {'batches':repo.owned(owner)}
 
 

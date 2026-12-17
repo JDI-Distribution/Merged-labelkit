@@ -1,3 +1,52 @@
+/* Shared design tokens. Module-specific accents remain in their owning stylesheets. */
+:root {
+  --jdi-orange: #e8442a;
+  --jdi-orange-dark: #c93820;
+  --kehe-blue: #0f5ea8;
+  --kehe-green: #12a389;
+  --jdi-charcoal: #2d2d2d;
+  --jdi-charcoal-mid: #3d3d3d;
+  --slate: #64748b;
+  --slate-light: #94a3b8;
+  --border: #e2e8f0;
+  --bg: #f4f7fa;
+  --navy: #17324a;
+  --navy-deep: #102638;
+  --surface: #ffffff;
+  --shadow-sm: 0 6px 18px rgba(15, 38, 56, 0.07);
+  --shadow-md: 0 16px 42px rgba(15, 38, 56, 0.11);
+  --ok: #166534;
+  --err: #b91c1c;
+  --warn: #92400e;
+}
+/* Global reset, document canvas, typography, and accessibility defaults. */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--jdi-charcoal);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+button, a { font-family: 'DM Sans', sans-serif; }
+
+button:focus-visible,
+a:focus-visible,
+input[type="file"]:focus-visible,
+.drop-zone:focus-within {
+  outline: 3px solid rgba(232,68,42,0.28);
+  outline-offset: 3px;
+}
+
+.hidden { display: none !important; }
 /* Shared application shell components: header, authentication, and main viewport. */
 body > header {
   background: linear-gradient(100deg, #25282b 0%, #303438 58%, #292c2f 100%);
@@ -24,42 +73,6 @@ body > header {
   background: transparent;
   padding: 0;
   cursor: pointer;
-}
-
-.jdi-slash {
-  width: 5px;
-  height: 28px;
-  background: var(--jdi-orange);
-  border-radius: 2px;
-  transform: skewX(-12deg);
-}
-
-.jdi-slash:last-child { opacity: 0.75; }
-
-.header-brand {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  border-right: 1px solid rgba(255,255,255,0.1);
-  padding-right: 20px;
-  margin-right: 20px;
-}
-
-.header-brand-name {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  color: #ffffff;
-  line-height: 1;
-}
-
-.header-brand-sub {
-  font-size: 9.5px;
-  color: var(--jdi-orange);
-  font-weight: 500;
-  letter-spacing: 0.4px;
-  margin-top: 3px;
 }
 
 .header-app {
@@ -167,27 +180,6 @@ body > header {
   color: #fff;
 }
 
-.btn-change-kit {
-  display: none;
-  border: 1px solid rgba(255,255,255,0.22);
-  background: rgba(255,255,255,0.06);
-  color: rgba(255,255,255,0.78);
-  border-radius: 8px;
-  padding: 7px 12px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-change-kit.visible { display: inline-flex; }
-
-.btn-change-kit:hover {
-  color: white;
-  border-color: rgba(255,255,255,0.42);
-  background: rgba(255,255,255,0.1);
-}
-
 .auth-gate {
   position: fixed;
   inset: 62px 0 0;
@@ -255,8 +247,6 @@ body > header {
 }
 
 .embedded-auth-status.hidden { display: none; }
-
-header.auth-locked .btn-change-kit,
 .main.auth-locked {
   pointer-events: none;
   user-select: none;

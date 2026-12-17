@@ -11,6 +11,7 @@ from reportlab.lib.units import inch
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfgen import canvas
+from .tihi_layout import _mpl_pallet_dimensions_text, _mpl_tihi_constraints
 
 from .common import (
     PROJECT_ROOT,
@@ -245,14 +246,8 @@ def _mpl_date_mmddyyyy(value: str) -> str:
     return v
 
 
-def _mpl_date_short(value: str) -> str:
-    """Display MPL header dates as MM/DD/YYYY."""
-    return _mpl_date_mmddyyyy(value)
-
-
-def _mpl_exp_short(value: str) -> str:
-    """Display MPL item expiration dates as MM/DD/YYYY."""
-    return _mpl_date_mmddyyyy(value)
+# Retain both compatibility names for the shared date formatter.
+_mpl_date_short = _mpl_exp_short = _mpl_date_mmddyyyy
 
 
 def _mpl_weight_label(raw: Any) -> str:
@@ -909,20 +904,23 @@ def _render_decopac_mpl_pages(
     total_width = sum(spec[2] for spec in column_specs) or 1.0
     column_specs = [(key, label, width / total_width) for key, label, width in column_specs]
     computed_tihi: Dict[str, str] = {}
-    computed_dimensions = {}
+    tihi_entries = []
     try:
         tihi_entries, _tihi_warnings = _mpl_build_tihi_entries(mpl, items)
-        computed_dimensions = {
-            _mpl_clean(entry.get("pallet")): f"{entry['constraints']['max_length_in']:g} x {entry['constraints']['max_width_in']:g} x {entry['loaded_height']:g} in"
-            for entry in tihi_entries
-        }
         computed_tihi = {
             _mpl_clean(entry.get("pallet")): f"{entry.get('ti', '')} x {entry.get('hi', '')}"
             for entry in tihi_entries
         }
     except Exception:
-        computed_dimensions = {}
         computed_tihi = {}
+
+    computed_dimensions = {
+        _mpl_clean(entry.get('pallet')): _mpl_pallet_dimensions_text(mpl, _mpl_clean(entry.get('pallet')), entry['constraints'], entry['loaded_height'])
+        for entry in tihi_entries
+    }
+    for pallet_id in mpl.get('_pallet_height_overrides') or {}:
+        if pallet_id not in computed_dimensions:
+            computed_dimensions[pallet_id] = _mpl_pallet_dimensions_text(mpl, pallet_id, _mpl_tihi_constraints(mpl, pallet_id))
 
     mpl["_pallet_dimensions"] = computed_dimensions
     mpl["_pallet_tihi"] = computed_tihi
@@ -1035,9 +1033,7 @@ def _render_decopac_mpl_pages(
                 sx += sw
             summary_y = summary_top - header_height
             pallet_ids = [p for p, _rows in _mpl_group_items(items)] or ["1"]
-            dimensions = mpl.get("_pallet_dimensions") if isinstance(mpl.get("_pallet_dimensions"), dict) else {}
             weights = mpl.get("_pallet_weights") if isinstance(mpl.get("_pallet_weights"), dict) else {}
-            tihi = mpl.get("_pallet_tihi") if isinstance(mpl.get("_pallet_tihi"), dict) else {}
             for pallet_index, pallet_id in enumerate(pallet_ids):
                 if summary_y - 0.41 * inch < margin:
                     c.setStrokeColorRGB(*theme["primary"])

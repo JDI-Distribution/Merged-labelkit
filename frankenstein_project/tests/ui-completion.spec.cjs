@@ -47,13 +47,17 @@ test('packing-list section navigation surrounds the original sheet',async({page}
   expect(await page.locator('.pdf-sheet .document-section-navigation').count()).toBe(0);
   await expect(page.locator('#btn-operations-review-continue')).toBeVisible();
 });
-test('Home recent drafts use the existing list endpoint and render plain text safely',async({page})=>{
-  await page.route('**/api/kehe/mpl-drafts',r=>r.fulfill({json:{drafts:[{id:'QA-only',name:'QA <draft>',status:'DRAFT',updated_at:'2026-12-14T12:00:00Z'}]}}));
+test('Home does not show or fetch recent drafts and Saved Packing Lists remains available',async({page})=>{
+  let calls=0;
+  await page.route('**/api/kehe/mpl-drafts',r=>{calls++;return r.fulfill({json:{drafts:[]}})});
   await page.goto('/#home');
-  await page.getByRole('button',{name:'Refresh recent work',exact:true}).click();
-  await expect(page.locator('#home-recent-list')).toContainText('QA <draft>');
-  await expect(page.locator('#home-recent-list .recent-draft')).toHaveCount(1);
+  await expect(page.locator('.home-quick-actions')).toBeVisible();
+  await expect(page.locator('#home-recent-list,.home-recent-work')).toHaveCount(0);
   await expect(page.locator('#home-order-numbers')).toBeVisible();
+  expect(calls).toBe(0);
+  await page.locator('[data-workspace="saved"]').click();
+  await expect(page.locator('#saved-mpl-modal')).toBeVisible();
+  expect(calls).toBe(1);
 });
 test('directory record popup supports keyboard dismissal and returns focus',async({page})=>{
   await page.goto('/#home/shared-directory');
@@ -66,4 +70,39 @@ test('directory record popup supports keyboard dismissal and returns focus',asyn
   await page.keyboard.press('Escape');
   await expect(popup).toBeHidden();
   await expect(row).toBeFocused();
+});
+
+test('pallet dimensions edit, measured height persists, and automatic height can be restored',async({page,request})=>{
+  await page.goto('/#home');
+  await page.locator('.home-quick-actions').getByRole('button',{name:'Create Packing List',exact:true}).click();
+  const editor=page.locator('.mpl-pallet-dimensions-editor').first();
+  await expect(editor).toBeVisible();
+  await expect(editor.locator('[data-dimension-height]')).not.toContainText('?');
+  for(const [name,value] of [['length','60'],['width','42']]){
+    const input=page.getByRole('spinbutton',{name:`Pallet 1 ${name} (in)`,exact:true});
+    await input.fill(value);await input.press('Tab');
+    await expect(input).toHaveValue(value);
+  }
+  await editor.locator('summary').click();
+  const height=page.getByRole('spinbutton',{name:'Pallet 1 measured height (in)',exact:true});
+  await height.fill('72.5');await height.press('Tab');
+  await expect(editor.locator('[data-dimension-height]')).toHaveText('Height: 72.5 in — measured override');
+  await page.locator('#btn-mpl-undo').click();
+  expect(await page.evaluate(()=>getMpl(0)._pallet_height_overrides?.['1'])).toBeUndefined();
+  await page.locator('#btn-mpl-redo').click();
+  await expect(editor.locator('[data-dimension-height]')).toContainText('72.5 in — measured override');
+  const id=await page.evaluate(async()=>{
+    if(!await saveActiveMplDraft({name:'QA editable pallet dimensions',showStatus:false}))throw Error('QA save failed');
+    return activeKeheDocumentDraft._saved_draft_id;
+  });
+  try{
+    await page.reload();
+    await page.evaluate(id=>loadSavedMplDraft(id),id);
+    await expect(page.getByRole('spinbutton',{name:'Pallet 1 length (in)',exact:true})).toHaveValue('60');
+    await expect(page.getByRole('spinbutton',{name:'Pallet 1 width (in)',exact:true})).toHaveValue('42');
+    await expect(editor.locator('[data-dimension-height]')).toContainText('72.5 in — measured override');
+    await editor.getByRole('button',{name:'Use calculated height',exact:true}).click();
+    await expect(editor.locator('[data-dimension-height]')).not.toContainText('measured override');
+    expect(await page.evaluate(()=>getMpl(0)._pallet_height_overrides?.['1'])).toBeUndefined();
+  }finally{await request.delete(`/api/kehe/mpl-drafts/${id}`);}
 });

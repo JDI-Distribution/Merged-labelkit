@@ -27,6 +27,20 @@ from .common import (
     _qty_value,
 )
 
+
+def _mpl_pallet_dimensions_text(mpl, pallet_id, constraints, calculated_height=None):
+    """A measured print height does not change the calculated stacking plan."""
+    overrides = mpl.get('_pallet_height_overrides') or {}
+    raw = overrides.get(str(pallet_id)) if isinstance(overrides, dict) else None
+    height = calculated_height
+    if raw is not None and str(raw).strip():
+        height = _parse_float(raw)
+        if height is None or not math.isfinite(height) or height <= 0:
+            raise ValueError(f'Measured height for pallet {pallet_id} must be a positive number in inches.')
+    if height is None:
+        return ''
+    return f"{constraints['max_length_in']:g} x {constraints['max_width_in']:g} x {height:g} in"
+
 def _mpl_tihi_constraints(mpl: Optional[Dict[str, Any]] = None, pallet: str = "") -> Dict[str, float]:
     raw = (mpl or {}).get("_tihi_constraints") or {}
     pallet_key = _mpl_clean(pallet)
@@ -799,7 +813,7 @@ def _mpl_build_tihi_entries(
 ) -> Tuple[List[Dict[str, Any]], List[str]]:
     grouped: Dict[Tuple[str, str, str, str, str, str], Dict[str, Any]] = {}
     warnings: List[str] = []
-    constraints = _mpl_tihi_constraints(mpl)
+    _mpl_tihi_constraints(mpl)
 
     for index, item in enumerate(items):
         pallet = _mpl_pallet_value(item)

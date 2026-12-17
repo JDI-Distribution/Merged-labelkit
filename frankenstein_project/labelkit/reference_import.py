@@ -41,7 +41,6 @@ def _canonical_import_key(header: str, table: str) -> str:
         # Transitional legacy headings are converted during normalization and
         # are never persisted or exported.
         "in_packing_list": "legacy_in_packing_list",
-        "in_packing_list_": "legacy_in_packing_list",
         "packing_list": "legacy_in_packing_list",
         "include_in_packing_list": "legacy_in_packing_list",
         "include_mpl": "legacy_in_packing_list",
@@ -63,7 +62,6 @@ def _canonical_import_key(header: str, table: str) -> str:
         "lwh_in": "dimensions_in",
         "weight_lbs": "gross_weight_lbs",
         "weight": "gross_weight_lbs",
-        "weight_lbs_": "gross_weight_lbs",
         "case_qty": "case_qty",
         "case_quantity": "case_qty",
         "units_per_case": "case_qty",

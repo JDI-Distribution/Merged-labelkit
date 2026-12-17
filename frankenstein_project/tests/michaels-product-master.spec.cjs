@@ -27,9 +27,9 @@ test('missing order SKU can be created inline, cancelled, retried, and rematched
   });
   await page.goto('/#operations');
   await page.locator('#operations-sales-order-number').fill('99126030');
-  await page.getByRole('button', { name: 'Load Order', exact: true }).click();
+  await page.locator('#btn-load-operations-order').click();
   await expect(page.locator('#operations-order-number')).toHaveText('99126030');
-  const add = page.locator('#operations-missing-products').getByRole('button', { name: `Add ${sku} to Product Master`, exact: true });
+  const add = page.locator('#operations-missing-products > span').filter({ hasText: sku }).getByRole('button', { name: 'Add to Product Master (optional)', exact: true });
   const editor = page.locator('#mpl-product-editor-modal');
   await add.click();
   await expect(editor).toBeVisible();
@@ -141,7 +141,7 @@ test('Michaels configurations stay together and survive CSV export/import', asyn
   const configId = currentCatalog.rows.find(row => row.sku === sku && row.gtin === '00850079841659').config_id;
   expect(configId).toBe('SANITY-NATURAL');
   await expect(editor.locator('.mpl-sku-configuration-list button')).toHaveCount(2);
-  await expect(editor.locator('.mpl-sku-configuration-list')).toContainText('Natural White Pearl · 00850079841659');
+  await expect(editor.locator('.mpl-sku-configuration-list')).toContainText('Natural White Pearl \u00b7 00850079841659');
   await editor.locator('.editor-body').evaluate(element => { element.scrollTop = 0; });
   await page.screenshot({ path: testInfo.outputPath('michaels-configuration-editor.png'), fullPage: true });
   await page.reload();

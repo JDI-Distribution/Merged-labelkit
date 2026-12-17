@@ -182,17 +182,15 @@ def _parse_legacy_dimensions(value: Any) -> Optional[tuple[float, float, float]]
     return (length, width, height)
 
 
-def _resolve_dimensions(row: Dict[str, Any]) -> tuple[str, str, str, str, bool]:
+def _resolve_dimensions(row: Dict[str, Any]) -> tuple[str, str, str]:
     dimensions_in_raw = _first_value(row, "dimensions_in", "DIMENSIONS_IN", "L_X_W_X_H_IN", "L × W × H (in)")
     length = _parse_decimal_value(_first_value(row, "length_in", "LENGTH_IN", "length", "Length"))
     width = _parse_decimal_value(_first_value(row, "width_in", "WIDTH_IN", "breadth_in", "BREADTH_IN", "width", "breadth", "Width / Breadth"))
     height = _parse_decimal_value(_first_value(row, "height_in", "HEIGHT_IN", "height", "Height"))
 
-    parsed_from_legacy = False
     if (length is None or width is None or height is None) and dimensions_in_raw:
         parsed = _parse_legacy_dimensions(dimensions_in_raw)
         if parsed is not None:
-            parsed_from_legacy = True
             if length is None:
                 length = parsed[0]
             if width is None:
@@ -203,11 +201,7 @@ def _resolve_dimensions(row: Dict[str, Any]) -> tuple[str, str, str, str, bool]:
     length_s = _format_decimal_string(length)
     width_s = _format_decimal_string(width)
     height_s = _format_decimal_string(height)
-    if length_s and width_s and height_s:
-        dimensions_in = f"{length_s} x {width_s} x {height_s}"
-    else:
-        dimensions_in = dimensions_in_raw
-    return length_s, width_s, height_s, dimensions_in, parsed_from_legacy
+    return length_s, width_s, height_s
 
 
 def normalize_product_master_row(row: Dict[str, Any]) -> Dict[str, Any]:
@@ -269,7 +263,7 @@ def normalize_product_master_row(row: Dict[str, Any]) -> Dict[str, Any]:
         _first_value(row, "verification_status", "VERIFICATION_STATUS")
     )
 
-    length_in, width_in, height_in, legacy_dimension_display, parsed_legacy_dimensions = _resolve_dimensions(row)
+    length_in, width_in, height_in = _resolve_dimensions(row)
     if not case_qty:
         case_qty = _default_case_qty_for_product(packaging_level)
     label_enabled_raw = _first_value(row, "label_enabled", "LABEL_ENABLED")
@@ -302,12 +296,11 @@ def normalize_product_master_row(row: Dict[str, Any]) -> Dict[str, Any]:
         "verification_status": verification_status,
         "label_enabled": label_enabled,
         "is_active": is_active,
-        "unique_key": _product_master_unique_key(gtin, packaging_level, storefront, sku, config_id=config_id),
+        "unique_key": _product_master_unique_key(packaging_level, storefront, sku, config_id=config_id),
     })
 
 
 def _product_master_unique_key(
-    gtin: str,
     packaging_level: str,
     storefront: str = "",
     sku: str = "",
@@ -330,7 +323,6 @@ def _product_master_unique_key(
 def _product_storefront_level_sku_key(row: Dict[str, Any]) -> str:
     normalized = normalize_product_master_row(row)
     return _product_master_unique_key(
-        normalized.get("gtin", ""),
         normalized.get("packaging_level", ""),
         normalized.get("storefront", ""),
         normalized.get("sku", ""),
@@ -605,10 +597,6 @@ def normalize_dc_directory_row(row: Dict[str, Any]) -> Dict[str, Any]:
         "unique_key": _dc_directory_unique_key(
             dc,
             storefront,
-            name,
-            delivery_address,
-            billing_address,
-            match_values,
             record_type,
         ),
     })
@@ -622,10 +610,6 @@ def _dc_directory_base_key(dc: str, storefront: str = "") -> str:
 def _dc_directory_unique_key(
     dc: str,
     storefront: str = "",
-    name: str = "",
-    delivery_address: str = "",
-    billing_address: str = "",
-    match_values: Optional[List[str]] = None,
     record_type: str = "",
 ) -> str:
     base = _dc_directory_base_key(dc, storefront)

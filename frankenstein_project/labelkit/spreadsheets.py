@@ -12,7 +12,7 @@ from fastapi import HTTPException
 
 def _read_spreadsheet_bytes(filename: str, data: bytes) -> List[Dict[str, Any]]:
     suffix = Path(filename or "").suffix.lower()
-    rows: List[List[Any]] = []
+    rows: List[List[Any]]
 
     if suffix == ".csv":
         text = data.decode("utf-8-sig", errors="replace")

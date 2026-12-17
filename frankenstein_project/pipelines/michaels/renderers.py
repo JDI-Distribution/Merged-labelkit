@@ -256,7 +256,6 @@ def render_packing_list_pages(pack: Pack, order_index: int, total_orders: int) -
     c = canvas.Canvas(buf, pagesize=(W, H))
 
     margin   = 0.12 * inch
-    pad      = 0.10 * inch
     usable_w = W - 2 * margin
     right    = W - margin
 

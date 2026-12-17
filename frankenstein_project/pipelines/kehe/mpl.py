@@ -30,6 +30,7 @@ from .common import (
     apply_product_master_to_mpl_draft,
     build_document_shipments,
     fit_text_lines,
+    current_mpl_warnings,
 )
 
 from .tihi import _render_mpl_tihi_pages
@@ -323,7 +324,7 @@ def render_kehe_master_packing_list_pdf(
 
                 if page_idx == 1 and mpl.get("warnings") and review_status != "APPROVED":
                     warning_text = "; ".join(
-                        w for w in mpl["warnings"]
+                        w for w in current_mpl_warnings(mpl)
                         if "defaulted to 1" not in w.lower()
                         and "pallet count" not in w.lower()
                     )

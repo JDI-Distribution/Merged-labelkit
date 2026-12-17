@@ -1,5 +1,4 @@
 """Transfer safety tests; the fake service does not establish live OAuth compatibility."""
-import copy
 from datetime import datetime
 import io
 import tempfile

@@ -110,7 +110,6 @@ class MichaelsOutputOrderTests(unittest.TestCase):
         with TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)
             result_id = "michaels-large-output-test"
-            output_path = temp_path / "michaels_dts_output.pdf"
             RESULT_JOBS[result_id] = {"temp_dir": str(temp_path), "status": "processing"}
 
             def render_large_output(*, out_pdf, **_kwargs):

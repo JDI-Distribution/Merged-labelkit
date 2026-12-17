@@ -218,8 +218,6 @@ def run_michaels_generation_job(
     except MatchFailureErrors as exc:
         RESULT_REPORTS[result_id] = exc.report or {}
         update_result_job(result_id, status="error", detail=str(exc), report=exc.report)
-    except ValueError as exc:
-        update_result_job(result_id, status="error", detail=str(exc))
     except Exception as exc:
         update_result_job(result_id, status="error", detail=str(exc))
 
@@ -254,8 +252,6 @@ def run_kehe_generation_job(result_id: str, xml_paths: List[str]) -> None:
     except MatchFailureErrors as exc:
         RESULT_REPORTS[result_id] = exc.report or {}
         update_result_job(result_id, status="error", detail=str(exc), report=exc.report)
-    except ValueError as exc:
-        update_result_job(result_id, status="error", detail=str(exc))
     except Exception as exc:
         update_result_job(result_id, status="error", detail=str(exc))
 

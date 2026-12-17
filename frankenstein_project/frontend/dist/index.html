@@ -9,9 +9,7 @@
   <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="/assets/css/tokens.css">
-  <link rel="stylesheet" href="/assets/css/base.css">
-  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/shell.css">
   <link rel="stylesheet" href="/assets/css/generation-progress.css">
   <link rel="stylesheet" href="/assets/css/michaels-batch-choice.css">
   <link rel="stylesheet" href="/assets/css/app.css">
@@ -91,10 +89,13 @@
       </div>
       <h2 class="selection-heading">LabelKit</h2>
       <p class="selection-subheading">Choose a workflow to prepare, validate, and print the right shipping documents.</p>
-      <section class="home-order-entry" aria-labelledby="home-order-title">
-        <h3 id="home-order-title">From Sales Order</h3>
-        <form onsubmit="openHomeOrders(event)"><label for="home-order-numbers">Sales order numbers</label><div><input id="home-order-numbers" required autocomplete="off" placeholder="72767, 72638, 73179"><button type="submit" class="btn-secondary">Load Orders</button></div><small>Separate with commas, spaces or new lines. Up to 100 orders.</small></form>
-      </section>
+      <div class="home-quick-actions" aria-label="Quick actions">
+        <h3>Quick actions</h3>
+        <button type="button" class="btn-secondary" aria-label="Create Label" onclick="openQuickDocument(this, 'labels')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7.5" cy="7.5" r="1"/></svg><span><strong>Create Label</strong><small>Choose a template and product</small></span></button>
+        <button type="button" class="btn-secondary" aria-label="Create Packing List" onclick="openQuickDocument(this, 'mpl')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg><span><strong>Create Packing List</strong><small>Start a manual packing list</small></span></button>
+        <button type="button" class="btn-secondary" aria-label="Saved Packing Lists" onclick="workspaceNavigate('saved')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h7l2 2h9v13H3zM3 6V3h7l2 3"/></svg><span><strong>Saved Packing Lists</strong><small>Open or manage saved work</small></span></button>
+        <p id="home-quick-status" role="alert"></p>
+      </div>
       <div class="selection-card">
         <div class="kit-choice-grid">
           <button class="kit-choice-btn michaels-choice" type="button" onclick="selectKit('michaels')">
@@ -135,14 +136,7 @@
           </button>
         </div>
       </div>
-      <div class="home-quick-actions" aria-label="Quick actions">
-        <h3>Quick actions</h3>
-        <button type="button" class="btn-secondary" aria-label="Create Label" onclick="openQuickDocument(this, 'labels')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7.5" cy="7.5" r="1"/></svg><span><strong>Create Label</strong><small>Choose a template and product</small></span></button>
-        <button type="button" class="btn-secondary" aria-label="Create Packing List" onclick="openQuickDocument(this, 'mpl')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg><span><strong>Create Packing List</strong><small>Start a manual packing list</small></span></button>
-        <button type="button" class="btn-secondary" aria-label="Saved Packing Lists" onclick="workspaceNavigate('saved')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h7l2 2h9v13H3zM3 6V3h7l2 3"/></svg><span><strong>Saved Packing Lists</strong><small>Open or manage saved work</small></span></button>
-        <p id="home-quick-status" role="alert"></p>
-      </div>
-      <section class="home-recent-work" aria-labelledby="home-recent-title"><h3 id="home-recent-title">Recent saved packing lists</h3><p id="home-recent-status" role="status">Open saved work to retrieve existing drafts.</p><div id="home-recent-list"></div><button class="btn-secondary" type="button" onclick="loadHomeRecentWork()">Refresh recent work</button></section>
+
     </div>
   </section>
 
@@ -772,8 +766,8 @@
     </div>
   </div>
 
-  <div class="editor-panel" id="mpl-version-modal">
-    <div class="editor-dialog mpl-version-dialog">
+  <div class="editor-panel workflow-popup-panel" id="mpl-version-modal">
+    <div class="editor-dialog mpl-version-dialog workflow-popup-dialog">
       <div class="editor-toolbar">
         <div class="editor-title">MPL Version History</div>
         <button class="btn-secondary" type="button" onclick="closeMplVersionHistory()">Close</button>
@@ -958,16 +952,20 @@
               </div>
             </div>
             <button class="btn-generate product-master-add-action" type="button" onclick="addMplProductRow()">Add product</button>
+          <details class="table-context-details">
+            <summary>Data quality</summary>
+            <div class="table-filter-summary-row">
+              <div class="product-quality-summary" id="product-quality-summary">Calculating Product Master completeness…</div>
+              <button class="btn-generate" type="button" onclick="focusNextProductIssue()">Fix next</button>
+              <button class="btn-secondary" type="button" onclick="downloadMissingProductInformation()">Download Missing Information</button>
+            </div>
+          </details>
           </div>
           <input class="hidden" id="product-master-excel-input" type="file" accept=".xlsx,.xlsm,.csv" onchange="handleExcelImportFile('product-master', this)">
         </div>
 
         <div class="product-quality-toolbar">
-          <div class="table-filter-summary-row">
-            <div class="product-quality-summary" id="product-quality-summary">Calculating Product Master completeness…</div>
-            <button class="btn-generate" type="button" onclick="focusNextProductIssue()">Fix next</button>
-            <button class="btn-secondary" type="button" onclick="downloadMissingProductInformation()">Download Missing Information</button>
-          </div>
+
           <div class="table-filter-toolbar table-filter-toolbar--flush" role="group" aria-label="Product Master filters">
             <label class="table-filter-control table-filter-control--search">
               <span>Search products</span>
@@ -979,6 +977,9 @@
                 <option value="">All customers</option>
               </select>
             </label>
+            <details class="table-extra-filters">
+              <summary>More filters<span class="active-filter-label"> · Active</span></summary>
+              <div class="table-extra-filter-fields">
             <label class="table-filter-control">
               <span>Completeness</span>
               <select id="mpl-product-quality-filter" onchange="renderMplProductMasterTable()">
@@ -995,6 +996,8 @@
               <option value="hierarchy_conflict">Packaging conflicts</option>
               </select>
             </label>
+              </div>
+            </details>
             <button class="btn-secondary table-filter-reset" type="button" onclick="clearTableFilters(renderMplProductMasterTable, 'mpl-product-search', 'mpl-product-storefront-filter', 'mpl-product-quality-filter')">Clear filters</button>
             <span class="table-filter-count" id="mpl-product-filter-count" aria-live="polite"></span>
           </div>
@@ -1069,8 +1072,10 @@
         </div>
 
         <section class="directory-shared-origin" aria-label="Shared Ship From">
-          <div><span>Shared Ship From · Applied automatically</span><strong id="mpl-shared-origin-address">Loading shared origin…</strong></div>
-          <button class="btn-secondary" type="button" aria-label="Edit shared origin" onclick="openSharedMplDirectoryEditor()">Edit shared origin</button>
+          <details class="table-context-details">
+            <summary>Shared Ship From · Applied automatically</summary>
+            <div class="table-context-content"><strong id="mpl-shared-origin-address">Loading shared origin…</strong><button class="btn-secondary" type="button" aria-label="Edit shared origin" onclick="openSharedMplDirectoryEditor()">Edit shared origin</button></div>
+          </details>
         </section>
         <div class="table-filter-toolbar" aria-label="Customer directory filters">
           <label class="table-filter-control table-filter-control--search">
@@ -1083,6 +1088,9 @@
               <option value="">All customers</option>
             </select>
           </label>
+          <details class="table-extra-filters">
+            <summary>More filters<span class="active-filter-label"> · Active</span></summary>
+            <div class="table-extra-filter-fields">
           <label class="table-filter-control">
             <span>Address role</span>
             <select id="mpl-directory-type-filter" onchange="renderMplDirectoryTable()">
@@ -1101,6 +1109,8 @@
               <option value="draft">Draft / needs review</option>
             </select>
           </label>
+            </div>
+          </details>
           <button class="btn-secondary table-filter-reset" type="button" onclick="clearTableFilters(renderMplDirectoryTable, 'mpl-directory-search', 'mpl-directory-storefront-filter', 'mpl-directory-type-filter', 'mpl-directory-status-filter')">Clear filters</button>
           <span class="table-filter-count" id="mpl-directory-count" aria-live="polite"></span>
         </div>
@@ -1373,14 +1383,6 @@
     </div>
   </div>
 
-  <div class="editor-panel workflow-popup-panel" id="workflow-label-summary-modal">
-    <div class="editor-dialog workflow-popup-dialog">
-      <div class="editor-toolbar"><div><div class="editor-title">Label Job Summary</div><div class="kehe-product-master-subtitle">Labels grouped by SKU and label type.</div></div><button class="btn-secondary" type="button" onclick="closeLabelJobSummary()">Close</button></div>
-      <div class="editor-body" id="workflow-label-summary-body"></div>
-      <div class="editor-footer"><button class="btn-generate" type="button" onclick="closeLabelJobSummary()">Done</button></div>
-    </div>
-  </div>
-
   <div class="editor-panel workflow-popup-panel" id="mpl-version-compare-modal">
     <div class="editor-dialog workflow-popup-dialog">
       <div class="editor-toolbar"><div><div class="editor-title">Version Comparison</div><div class="kehe-product-master-subtitle">Changes between the selected saved version and the current MPL.</div></div><button class="btn-secondary" type="button" onclick="closeMplVersionComparison()">Close</button></div>
@@ -1470,10 +1472,9 @@
 </dialog>
 <script src="/assets/js/michaels-sessions.js"></script>
 <script src="/assets/vendor/pdfjs-3.11.174/pdf.min.js"></script>
-  <script type="module" src="/assets/js/modules/api-client.js"></script>
+  <script type="module" src="/assets/js/modules/browser-services.js"></script>
   <script type="module" src="/assets/js/modules/document-pipeline.js"></script>
   <script type="module" src="/assets/js/modules/router.js"></script>
-  <script type="module" src="/assets/js/modules/permissions.js"></script>
   <script type="module" src="/assets/js/modules/b2b-label-model.js"></script>
   <script type="module" src="/assets/js/modules/mpl-draft-sync.js"></script>
   <script type="module" src="/assets/js/modules/packing-model.js"></script>
@@ -1481,7 +1482,6 @@
   <script type="module" src="/assets/js/modules/order-documents-model.js"></script>
   <script type="module" src="/assets/js/modules/order-packing-model.js"></script>
   <script type="module" src="/assets/js/modules/document-editor-model.js"></script>
-  <script type="module" src="/assets/js/modules/preview-manager.js"></script>
   <script src="/assets/js/reference-data.js"></script>
   <script src="/assets/js/order-context.js"></script>
   <script src="/assets/js/mpl-tihi.js"></script>

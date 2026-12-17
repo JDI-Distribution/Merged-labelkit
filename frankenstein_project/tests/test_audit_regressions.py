@@ -8,7 +8,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fastapi import HTTPException, UploadFile
-from starlette.requests import Request
 from labelkit import draft_store, jobs
 from labelkit.catalyst import replace_rows
 from labelkit.draft_storage import decode_draft_row

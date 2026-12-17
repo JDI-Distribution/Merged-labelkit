@@ -1267,14 +1267,12 @@ class FrontendDeliveryTests(unittest.TestCase):
 
         for filename in (
             "app.css",
-            "base.css",
-            "components.css",
+            "shell.css",
             "operations.css",
             "document-editor.css",
             "preview.css",
             "b2b.css",
             "responsive.css",
-            "tokens.css",
             "module-system.css",
         ):
             with self.subTest(filename=filename):
@@ -1404,7 +1402,6 @@ class FrontendDeliveryTests(unittest.TestCase):
         self.assertIn("b2bTemplatePickerHtml", javascript)
         self.assertIn("function renderB2BLabelQueue()", javascript)
         self.assertIn("function selectB2BWorkItem(jobIndex, templateId)", javascript)
-        self.assertIn("function persistB2BActiveRunFields()", javascript)
         self.assertIn('id="b2b-label-queue"', html)
         self.assertIn('id="b2b-editor-navigator"', html)
         self.assertIn('id="b2b-editor-queue-track"', html)

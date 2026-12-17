@@ -159,7 +159,7 @@ def _mpl_drafts_read(request: Optional[Request] = None, document_type: str = "")
             raise ValueError("Expected a list of drafts.")
         if any(not isinstance(draft, dict) for draft in drafts):
             raise ValueError("Invalid draft record.")
-        rows = [draft for draft in drafts if isinstance(draft, dict)]
+        rows = list(drafts)
         if wanted_document_type:
             rows = [
                 row for row in rows
@@ -203,7 +203,7 @@ def _mpl_drafts_write(
 def _mpl_draft_summary(record: Dict[str, Any]) -> Dict[str, Any]:
     draft = record.get("draft") if isinstance(record.get("draft"), dict) else {}
     mpl = {}
-    packing_lists = draft.get("packing_lists") if isinstance(draft, dict) else []
+    packing_lists = draft.get("packing_lists")
     if isinstance(packing_lists, list) and packing_lists:
         mpl = packing_lists[0] if isinstance(packing_lists[0], dict) else {}
     items = mpl.get("items") if isinstance(mpl.get("items"), list) else []

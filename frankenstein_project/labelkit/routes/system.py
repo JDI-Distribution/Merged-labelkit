@@ -127,7 +127,6 @@ def serve_frontend_index() -> HTMLResponse:
 
 @router.get("/{full_path:path}")
 async def spa_fallback(full_path: str, request: Request):
-    _ = request
     if full_path.startswith(("api", "generate", "prepare", "render", "results", "health", "docs", "openapi.json", "redoc", "accounts/")):
         raise HTTPException(status_code=404, detail="Not found")
 

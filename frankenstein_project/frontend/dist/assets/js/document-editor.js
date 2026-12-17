@@ -363,6 +363,7 @@
               <button class="btn-secondary" type="button" onclick="addMplItem(${mplIndex}, '${jsString(palletId)}')">Add Line Item</button>
             </div>
           </div>
+          ${renderMplPalletDimensionsEditor(mplIndex, mpl, palletId)}
           ${renderMplDropZone(mplIndex, palletId, items, 'Drop line items here')}
         </div>
         ${renderMplLiveTiHiPanel(mplIndex, palletId)}
@@ -431,7 +432,7 @@
     </th>`;
   }
 
-  function refreshPartnerMplColumns(mplIndex) {
+  function refreshPartnerMplColumns() {
     mplDraftSync?.schedule();
     renderDocumentEditor(activeKeheDocumentType, activeKeheDocumentDraft);
   }
@@ -447,7 +448,7 @@
     captureMplHistoryCheckpoint();
     columns[columnIndex].visible = false;
     captureMplHistoryCheckpoint();
-    refreshPartnerMplColumns(mplIndex);
+    refreshPartnerMplColumns();
   }
   function renameMplColumn(mplIndex, columnKey, label) {
     const columns = ensurePartnerMplColumns(getMpl(mplIndex));
@@ -455,7 +456,7 @@
     if (!column) return;
     column.label = String(label || '').trim() || 'Column';
     captureMplHistoryCheckpoint();
-    refreshPartnerMplColumns(mplIndex);
+    refreshPartnerMplColumns();
   }
 
   function dragMplColumn(event, mplIndex, columnKey) {
@@ -483,7 +484,7 @@
     let payload;
     try {
       payload = JSON.parse(event.dataTransfer.getData('application/x-labelkit-mpl-column') || '{}');
-    } catch (_err) {
+    } catch  {
       return;
     }
     if (Number(payload.mplIndex) !== Number(mplIndex) || !payload.columnKey || payload.columnKey === targetKey) return;
@@ -495,7 +496,7 @@
     const [column] = columns.splice(sourceIndex, 1);
     columns.splice(columns.findIndex(item => item.key === targetKey), 0, column);
     captureMplHistoryCheckpoint();
-    refreshPartnerMplColumns(mplIndex);
+    refreshPartnerMplColumns();
   }
   function addMplCustomColumnQuick(mplIndex) {
     const mpl = getMpl(mplIndex);
@@ -509,7 +510,7 @@
     columns.push({ key, label, width: 0.09, visible: true, custom: true });
     (mpl.items || []).forEach(item => { if (!(key in item)) item[key] = ''; });
     captureMplHistoryCheckpoint();
-    refreshPartnerMplColumns(mplIndex);
+    refreshPartnerMplColumns();
     window.requestAnimationFrame(() => {
       const input = document.querySelector(`[data-mpl-column-key="${key}"]`);
       input?.focus();
@@ -535,19 +536,68 @@
       const { entries } = buildMplTiHiEntries(mpl);
       const entry = entries.find(row => normalizePalletId(row.palletLabel) === normalizePalletId(palletId));
       return entry ? `${entry.ti} x ${entry.hi}` : '';
-    } catch (_err) {
+    } catch  {
       return '';
     }
   }
 
   function mplPalletDimensionsValue(mpl, palletId) {
     const constraints = getMplTiHiConstraints(mpl, palletId);
+    const measured = Number(mpl._pallet_height_overrides?.[palletId]);
+    if (Number.isFinite(measured) && measured > 0) return `${constraints.max_length_in} x ${constraints.max_width_in} x ${measured} in (measured height)`;
     try {
       const { entries } = buildMplTiHiEntries(mpl);
       const entry = entries.find(row => normalizePalletId(row.palletLabel) === normalizePalletId(palletId));
       if (entry) return `${constraints.max_length_in} x ${constraints.max_width_in} x ${Number(entry.loadedHeight.toFixed(2))} in`;
-    } catch (_err) { /* Keep missing measurements visible for review. */ }
-    return `${constraints.max_length_in} x ${constraints.max_width_in} x ? in`;
+    } catch  { /* Keep missing measurements visible for review. */ }
+    return `${constraints.max_length_in} x ${constraints.max_width_in} in — height not calculated`;
+  }
+
+  function mplPalletHeightMessage(mpl, palletId) {
+    const measured = Number(mpl._pallet_height_overrides?.[palletId]);
+    if (Number.isFinite(measured) && measured > 0) return `Height: ${measured} in — measured override`;
+    const plan = buildMplTiHiEntries(mpl);
+    const entry = plan.entries.find(row => normalizePalletId(row.palletLabel) === normalizePalletId(palletId));
+    if (entry && Number.isFinite(entry.loadedHeight)) return `Height: ${Number(entry.loadedHeight.toFixed(2))} in — calculated`;
+    return plan.pending ? 'Calculating height…' : 'Height not calculated. Add products and case dimensions, then recalculate Ti-Hi.';
+  }
+
+  function renderMplPalletDimensionsEditor(mplIndex, mpl, palletId) {
+    const constraints = getMplTiHiConstraints(mpl, palletId), measured = mpl._pallet_height_overrides?.[palletId] ?? '';
+    const handler = `updateMplPalletDimension(${mplIndex}, '${jsString(palletId)}',`;
+    const printNote = ['decopac','dutch_bros','fancy'].includes(mplTemplateId(mpl)) ? 'Measured height is printed in this layout’s pallet summary.' : 'Saved with this draft; this layout has no printed pallet-dimensions field.';
+    return `<div class="mpl-pallet-dimensions-editor" data-dimension-pallet="${escapeHtml(palletId)}" title="${escapeHtml(mplPalletDimensionsValue(mpl, palletId))}">
+      <div class="mpl-dimension-fields">${[['max_length_in','Length'],['max_width_in','Width']].map(([key,label])=>`<label>${label} (in)<input type="number" min="1" step="0.1" aria-label="Pallet ${escapeHtml(palletId)} ${label.toLowerCase()} (in)" data-pallet-dimension="${mplIndex}:${escapeHtml(palletId)}:${key}" value="${escapeHtml(constraints[key])}" onchange="${handler} '${key}', this)"></label>`).join('')}</div>
+      <output data-dimension-height role="status">${escapeHtml(mplPalletHeightMessage(mpl, palletId))}</output>
+      <details ${measured !== '' ? 'open' : ''}><summary>Edit measured height</summary><label>Measured height (in)<input type="number" min="0" step="any" aria-label="Pallet ${escapeHtml(palletId)} measured height (in)" data-pallet-dimension="${mplIndex}:${escapeHtml(palletId)}:height" value="${escapeHtml(measured)}" onchange="${handler} 'height', this)"></label><button type="button" class="btn-secondary" data-reset-height ${measured === '' ? 'hidden' : ''} onclick="resetMplMeasuredHeight(${mplIndex}, '${jsString(palletId)}', this)">Use calculated height</button><small>${printNote} It does not change Ti-Hi stacking. Auto Palletize clears measured heights.</small></details>
+    </div>`;
+  }
+
+  function updateMplPalletDimension(mplIndex, palletId, key, input) {
+    const value = input.value.trim(), number = Number(value), mpl = getMpl(mplIndex);
+    if (!mpl) return;
+    input.setCustomValidity(value === '' && key === 'height' || Number.isFinite(number) && number > 0 ? '' : 'Enter a positive dimension in inches.');
+    if (!input.reportValidity()) return;
+    captureMplHistoryCheckpoint();
+    if (key === 'height') {
+      mpl._pallet_height_overrides ||= {};
+      if (value === '') delete mpl._pallet_height_overrides[palletId];
+      else mpl._pallet_height_overrides[palletId] = number;
+    } else updateMplTiHiConstraint(mplIndex, palletId, key, number);
+    documentEditorRevision += 1;
+    markOperationsMplChanged();
+    captureMplHistoryCheckpoint();
+    mplDraftSync?.schedule();
+    const editor = input.closest('.mpl-pallet-dimensions-editor');
+    editor.title = mplPalletDimensionsValue(mpl, palletId);
+    editor.querySelector('[data-dimension-height]').textContent = mplPalletHeightMessage(mpl, palletId);
+    editor.querySelector('[data-reset-height]').hidden = !mpl._pallet_height_overrides?.[palletId];
+  }
+
+  function resetMplMeasuredHeight(mplIndex, palletId, button) {
+    const input = button.closest('.mpl-pallet-dimensions-editor').querySelector('[data-pallet-dimension$=":height"]');
+    input.value = '';
+    updateMplPalletDimension(mplIndex, palletId, 'height', input);
   }
 
   function renderMplLiveTiHiPanel(mplIndex, palletId, extraClass = '') {
@@ -603,7 +653,6 @@
 
   function renderDecopacMplSheet(mpl, mplIndex, brand, customerHeading = 'DECOPAC') {
     ensureMplPalletState(mpl);
-    const items = mpl.items || [];
     const base = `packing_lists.${mplIndex}`;
     const palletIds = mpl._pallet_ids || ['1'];
     return `
@@ -630,7 +679,7 @@
         <thead><tr><th>Pallet Number</th><th>Dimensions</th><th>Weight</th><th>TIHI</th><th>Settings</th></tr></thead>
         <tbody>${palletIds.map((palletId, palletIndex) => `<tr data-mpl-index="${mplIndex}" data-pallet-id="${escapeHtml(palletId)}">
           <td>${editorPdfInput(`${base}._pallet_ids.${palletIndex}`, palletId)}</td>
-          <td>${escapeHtml(mplPalletDimensionsValue(mpl, palletId))}</td>
+          <td>${renderMplPalletDimensionsEditor(mplIndex, mpl, palletId)}</td>
           <td><input value="${escapeHtml(mpl._pallet_weights[palletId] || '')}" placeholder="ex: 589 LBS" oninput="setMplPalletWeight(${mplIndex}, '${jsString(palletId)}', this.value)"></td>
           <td>${escapeHtml(mplTiHiSummaryValue(mpl, palletId))}</td>
           <td></td>
@@ -640,9 +689,6 @@
   }
 
 
-  function renderDutchBrosMplSheet(mpl, mplIndex, brand) {
-    return renderDecopacMplSheet(mpl, mplIndex, brand, 'DUTCH BROS');
-  }
 
   function renderStandardMplSheet(mpl, mplIndex, template, brand, standaloneBranding) {
     return `
@@ -715,14 +761,11 @@
           </div>
           ${renderMplTemplateSelector(mpl, index)}
           ${renderMplBrandSelector(mpl, index)}
-          ${Array.isArray(mpl.warnings) && mpl.warnings.length
-            ? `<div class="editor-warning" style="width:min(100%, 920px)">${mpl.warnings.map(escapeHtml).join('<br>')}</div>`
-            : ''}
           <div class="pdf-sheet mpl-sheet${standaloneBranding ? ' mpl-branded' : ''}${['decopac', 'dutch_bros', 'fancy'].includes(templateId) ? ' mpl-breakdown-layout' : ''} mpl-template-${escapeHtml(templateId)}"${standaloneBranding ? ` style="${escapeHtml(mplBrandCssVars(brandId))}"` : ''}>
             ${templateId === 'decopac'
               ? renderDecopacMplSheet(mpl, index, brand)
               : (templateId === 'dutch_bros'
-                ? renderDutchBrosMplSheet(mpl, index, brand)
+                ? renderDecopacMplSheet(mpl, index, brand, 'DUTCH BROS')
                 : (templateId === 'fancy'
                   ? renderDecopacMplSheet(mpl, index, brand, 'FANCY SPRINKLES')
                   : renderStandardMplSheet(mpl, index, template, brand, standaloneBranding)))}
@@ -1031,6 +1074,14 @@
       if (ref == null) return;
     }
     const last = parts[parts.length - 1];
+    if (/^packing_lists\.\d+\._pallet_ids\.\d+$/.test(path)) {
+      const mpl = getMpl(Number(parts[1])), overrides = mpl?._pallet_height_overrides;
+      const before = normalizePalletId(ref[last]), after = normalizePalletId(input.value);
+      if (overrides && after && before !== after && Object.hasOwn(overrides, before)) {
+        overrides[after] = overrides[before];
+        delete overrides[before];
+      }
+    }
     ref[last] = input.value;
     updateReviewedOrder(last, input.value);
     documentEditorRevision += 1;
@@ -1079,6 +1130,7 @@
       }
       if (/\.items\./.test(path)) syncReviewedOrderItems();
       captureMplHistoryCheckpoint();
+      renderWorkflowWarningsInEditor();
     }
   }
 
@@ -1093,7 +1145,7 @@
     let payload = null;
     try {
       payload = JSON.parse(event.dataTransfer.getData('text/plain') || '{}');
-    } catch (_err) {
+    } catch  {
       payload = null;
     }
     if (!payload || Number(payload.mplIndex) !== Number(targetMplIndex)) return;
@@ -1215,7 +1267,7 @@
             keheProductMasterLoadPromise = loadKeheProductMasterFromBackend();
             await keheProductMasterLoadPromise;
           }
-        } catch (_err) {}
+        } catch  {}
       }
 
       const form = new FormData();
@@ -1249,7 +1301,7 @@
         keheLastPalletLabelDraft = activeKeheDocumentDraft;
         kehePalletLabelSource = 'XML';
       }
-      applyProductMasterToDraft(activeKeheDocumentDraft, false);
+      applyProductMasterToDraft(activeKeheDocumentDraft);
       if (type === 'masterPackingList') {
         captureXmlPalletSnapshots(activeKeheDocumentDraft);
         const firstMpl = activeKeheDocumentDraft.packing_lists?.[0] || {};

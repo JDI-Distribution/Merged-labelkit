@@ -12,9 +12,6 @@ from typing import Any, Dict, List
 STORAGE_VERSION = 2
 MAX_DRAFT_JSON_LENGTH = 10000
 MPL_VERSION_LIMIT = 5
-COMPACT_COLUMNS = {
-    "DRAFT_ID", "NAME", "CREATED_AT", "UPDATED_AT", "DRAFT_JSON", "IS_ACTIVE",
-}
 
 
 def normalize_document_type(value: Any, default: str = "MPL") -> str:
@@ -64,16 +61,15 @@ def decode_draft_row(row: Dict[str, Any]) -> Dict[str, Any]:
             parsed = json.loads(encoded)
             if not isinstance(parsed, dict):
                 raise ValueError("Expected a draft object.")
-            if isinstance(parsed, dict):
-                if (
-                    parsed.get("_labelkit_storage_version") == STORAGE_VERSION
-                    and isinstance(parsed.get("record"), dict)
-                    and isinstance(parsed.get("draft"), dict)
-                ):
-                    embedded = parsed["record"]
-                    draft = parsed["draft"]
-                else:
-                    draft = parsed
+            if (
+                parsed.get("_labelkit_storage_version") == STORAGE_VERSION
+                and isinstance(parsed.get("record"), dict)
+                and isinstance(parsed.get("draft"), dict)
+            ):
+                embedded = parsed["record"]
+                draft = parsed["draft"]
+            else:
+                draft = parsed
         except Exception as exc:
             raise ValueError("Saved draft data is unreadable; preserve the record and restore it before editing.") from exc
     return {

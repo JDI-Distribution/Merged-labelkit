@@ -29,15 +29,6 @@
     const parts = [...summary.querySelectorAll('.match-pill')].map(pill=>[pill.querySelector('strong')?.textContent,pill.querySelector('span')?.textContent].filter(Boolean).join(': '));
     document.getElementById('michaels-visible-report-summary').textContent = parts.length && !parts[0].includes('Waiting for run') ? parts.join(' · ') : 'Matched orders and missing XML or shipping labels appear in the matching report after processing.';
   }).observe(summary,{childList:true,subtree:true});
-  window.openHomeOrders = async event => {
-    event.preventDefault();
-    const input = document.getElementById('home-order-numbers');
-    await navigateToRoute('operations');
-    if (getCurrentPage() !== 'operations') return;
-    document.getElementById('operations-sales-order-number').value = input.value;
-    updateWorkspaceOrderCount();
-    await loadOrderDocuments();
-  };
   window.openQuickDocument = async (button,mode) => {
     button.disabled=true;
     button.setAttribute('aria-busy','true');
@@ -56,32 +47,6 @@
       button.removeAttribute('aria-busy');
     }
   };
-  let loadingRecent = false;
-  window.loadHomeRecentWork = async () => {
-    if (loadingRecent || document.getElementById('app-shell').classList.contains('auth-locked')) return;
-    loadingRecent = true;
-    const status = document.getElementById('home-recent-status'), list = document.getElementById('home-recent-list');
-    status.textContent = 'Loading saved packing lists…';
-    try {
-      const data = await window.LabelKitAPI.json('/api/kehe/mpl-drafts', {cache:'no-store'});
-      const drafts = [...(data.drafts || [])].sort((a,b)=>String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
-      status.textContent = drafts.length ? 'Five most recently updated drafts. All saved work remains available from Saved Packing Lists.' : 'No saved packing lists yet. Create Packing List to begin.';
-      list.replaceChildren();
-      drafts.slice(0,5).forEach(draft => {
-        const button = document.createElement('button');
-        button.type = 'button'; button.className = 'recent-draft';
-        button.textContent = [draft.name || 'Untitled MPL', draft.customer_code, draft.order_number, draft.status, formatDateTime(draft.updated_at || draft.created_at)].filter(Boolean).join(' · ');
-        button.disabled = !!draft.storage_error;
-        button.addEventListener('click', async()=>{
-          await navigateToRoute('operations/saved');
-          if (getRouteFromHash() === 'operations/saved') await loadSavedMplDraft(draft.id);
-        });
-        list.appendChild(button);
-      });
-    } catch { status.textContent = 'Could not load recent drafts. Use Refresh recent work to retry; existing saved work is unchanged.'; }
-    finally { loadingRecent = false; }
-  };
-
   const editor = document.getElementById('document-editor-body');
   const sectionNav = document.createElement('nav');
   sectionNav.className = 'document-section-navigation hidden';
@@ -120,11 +85,6 @@
   }).observe(editor,{childList:true});
   document.addEventListener('focusin',event=>{if(sectionFocus && event.target!==sectionFocus.field && !sectionNav.contains(event.target))sectionFocus=null;});
   window.addEventListener('hashchange',()=>{sectionFocus=null;});
-  const refreshHome = () => {
-    if ((location.hash || '#home') === '#home' && window.LabelKitAPI) loadHomeRecentWork();
-  };
-  new MutationObserver(refreshHome).observe(document.getElementById('app-shell'),{attributes:true,attributeFilter:['class']});
-  new MutationObserver(refreshHome).observe(document.body,{attributes:true,attributeFilter:['data-module']});
   const retailerNav = document.createElement('nav');
   retailerNav.className='retailer-section-navigation';
   retailerNav.setAttribute('aria-label','Workflow sections');

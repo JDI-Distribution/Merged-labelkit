@@ -40,7 +40,7 @@ def _product_master_file_read(file_path: Optional[Path] = None) -> List[Dict[str
             raise ValueError("Expected a list of product records.")
         if any(not isinstance(row, dict) for row in rows):
             raise ValueError("Invalid product record.")
-        return _dedupe_product_master_rows([r for r in rows if isinstance(r, dict)])
+        return _dedupe_product_master_rows(rows)
     except (OSError, ValueError) as exc:
         raise HTTPException(status_code=500, detail="Product Master could not be read. The file was preserved; restore or repair it before saving.") from exc
 

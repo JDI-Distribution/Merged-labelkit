@@ -1,5 +1,37 @@
 # LabelKit
 
+## Local cleanup handover — 2026-12-16
+
+The consolidated [cleanup report](docs/CLEANUP_REPORT.md) records changes, exact
+file/function removals, measurements, retained compatibility code and verification.
+The prepared local preview is **http://127.0.0.1:9005/#home**. WorkDrive runs in
+simulation mode there; catalog/draft changes stay inside its disposable container.
+See the release tags for source versions and the Development health endpoint for the active build.
+
+`frontend/dist` is the canonical, checked-in static frontend, not disposable build
+output. From `frankenstein_project`, run `npm ci` and `npm run build` to validate
+its asset links, JavaScript syntax and unique HTML IDs. Docker packages those exact
+files; there is no missing frontend source tree or separate compilation step.
+Shared shell CSS lives in `assets/css/shell.css`; shared browser API, permissions
+and preview-URL utilities live in `assets/js/modules/browser-services.js`.
+
+For repeatable isolated order fixtures, run from `frankenstein_project`:
+
+```powershell
+..\.venv\Scripts\python.exe tests/local_order_fixtures.py "$env:TEMP\labelkit-qa-fresh" --serve --port 9005
+```
+
+Use a new empty directory and a free port. The helper refuses existing data.
+Its `--base-orders`, `--base-products` and `--base-directory` options copy existing
+local sample data into that disposable directory without editing the input files.
+For the full browser suite, set `OPERATIONS_BASE_URL` to that server and enable
+`LABELKIT_WORKSPACE_QA=1`, `LABELKIT_ISOLATED_SANITY=1` and
+`LABELKIT_INLINE_SKU_SANITY=1`. Test catalog mutations must use this isolated service.
+
+Historical UI notes and intermediate audit reports have been archived externally
+and removed. Use this README, the consolidated report and its JSON ledger for
+current setup and cleanup status. The obsolete mockups and caches have been removed.
+
 LabelKit is JDI Distribution's internal document-production application for sales orders, packing lists, Ti-Hi plans, pallet labels, customer case-pack labels, Michaels DTS output, and KeHE ASN output.
 
 Michaels uses a temporary batch for each visit. It reuses accepted files and OCR,
@@ -515,7 +547,7 @@ Build from the repository root so `.dockerignore` is applied:
 
 ```powershell
 Set-Location "C:\Users\JDI Employee\Downloads\merged_labelkit"
-$release = "YYYY.MM.DD-description.N" # Choose a verified release, not the blocked candidate above.
+$release = "YYYY.MM.DD-description.N"
 $gitSha = git rev-parse --short HEAD
 docker build --pull --platform linux/amd64 `
   --build-arg APP_VERSION=$release `

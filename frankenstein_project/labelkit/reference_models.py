@@ -82,17 +82,15 @@ class AddressRecordV2:
         return {"schema_version": self.schema_version, **self.values}
 
 
+def _without_schema_markers(values):
+    return {key: value for key, value in values.items() if key not in {"schema_version", "_schema_version", "SCHEMA_VERSION"}}
+
+
 def version_product_record(values: Mapping[str, Any]) -> Dict[str, Any]:
-    clean = dict(values)
-    clean.pop("schema_version", None)
-    clean.pop("_schema_version", None)
-    clean.pop("SCHEMA_VERSION", None)
+    clean = _without_schema_markers(values)
     return ProductRecordV2(clean).as_dict()
 
 
 def version_address_record(values: Mapping[str, Any]) -> Dict[str, Any]:
-    clean = dict(values)
-    clean.pop("schema_version", None)
-    clean.pop("_schema_version", None)
-    clean.pop("SCHEMA_VERSION", None)
+    clean = _without_schema_markers(values)
     return AddressRecordV2(clean).as_dict()

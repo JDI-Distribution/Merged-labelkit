@@ -68,7 +68,7 @@ export function ensurePalletState(mpl) {
     if (!Object.hasOwn(mpl._pallet_dimensions, id)) mpl._pallet_dimensions[id] = '';
     if (!Object.hasOwn(mpl._pallet_tihi, id)) mpl._pallet_tihi[id] = '';
   });
-  mpl.total_pallets = String(mpl._pallet_ids.length || assignedIds.length || 1);
+  mpl.total_pallets = String(mpl._pallet_ids.length || 1);
   return mpl;
 }
 

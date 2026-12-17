@@ -3,7 +3,7 @@
   let currentRoute = location.hash.slice(1) || 'home';
   let headerChangedAt = 0, userScrolledAt = 0;
   const scrollPositions = new Map(), scrollOffsets = new WeakMap();
-  const tableSelectors = '.match-table,.kehe-data-table,.kehe-product-master-table,.kehe-dc-directory-table,.mpl-order-instance-table,.label-summary-table,.version-compare-table,.workdrive-history-table';
+  const tableSelectors = '.match-table,.kehe-data-table,.kehe-product-master-table,.kehe-dc-directory-table,.mpl-order-instance-table,.version-compare-table,.workdrive-history-table';
   const smallScreen = () => matchMedia('(max-width: 48em)').matches;
   const closeMenus = except => document.querySelectorAll('.row-actions[open],#auth-user-chip[open]').forEach(menu => {
     if (!menu.contains(except)) menu.open = false;
@@ -48,6 +48,9 @@
     },
   };
   function sync() {
+    const collapsed = document.body.classList.contains('navigation-collapsed'), toggle = document.getElementById('workspace-menu-toggle');
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
     const route = location.hash.slice(1) || 'home';
     const active = route.endsWith('/saved') ? 'saved' : route.endsWith('/transfers') ? 'transfers' : /(?:product-master|directory)/.test(route) ? '' : route.split('/')[0];
     document.querySelectorAll('[data-workspace]').forEach(button => {
@@ -60,6 +63,9 @@
     document.querySelectorAll('#header-data-nav button').forEach(button => {
       button.classList.toggle('active', route.includes(button.textContent === 'Product Master' ? 'product-master' : 'directory'));
     });
+    const pageTitle = route.includes('/import/') ? 'Import Preview' : route.includes('/audit/') ? 'Change History' : route.includes('product-master') ? 'Product Master' : route.includes('directory') ? 'Customer Directory' : route.endsWith('/saved') ? 'Saved Packing Lists' : route.endsWith('/transfers') ? 'WorkDrive Transfers' : ({home:'LabelKit',operations:'Order Documents',michaels:'Michaels DTS · LabelKit',kehe:'KeHE / PFG North GS1 · LabelKit'}[route.split('/')[0]] || 'LabelKit');
+    document.getElementById('header-app-name').textContent = pageTitle;
+    document.title = pageTitle.includes('LabelKit') ? pageTitle : `${pageTitle} · LabelKit`;
     document.querySelectorAll(tableSelectors).forEach(table => table.classList.add('workspace-table'));
   }
   window.addEventListener('hashchange', sync);

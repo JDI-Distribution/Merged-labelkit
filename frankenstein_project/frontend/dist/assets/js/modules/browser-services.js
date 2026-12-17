@@ -51,10 +51,67 @@ export async function blob(resource, options = {}, timeoutMs = 120000) {
   return (await checkedResponse(resource, options, timeoutMs)).blob();
 }
 
-export function errorMessage(error, fallback = 'The request could not be completed.') {
-  return String(error?.payload?.detail || error?.message || fallback);
-}
 
-export const apiClient = Object.freeze({ request, response: checkedResponse, json, blob, errorMessage, LabelKitHttpError });
+export const apiClient = Object.freeze({ request, response: checkedResponse, json, blob, LabelKitHttpError });
 globalThis.LabelKitAPI = apiClient;
 
+function runtime() {
+  return globalThis.__labelKitState?.runtime || {};
+}
+
+export function has(permission, config = runtime()) {
+  return !!config?.permissions?.[permission];
+}
+
+export function allowBrowserCache(config = runtime()) {
+  return config?.allow_browser_local_cache !== false;
+}
+
+export function allowLocalFallback(config = runtime()) {
+  return config?.allow_local_json_fallback !== false;
+}
+
+export function userLabel(config = runtime()) {
+  const user = config?.user || {};
+  return user.email || user.name || 'Signed in';
+}
+
+
+export const permissions = Object.freeze({
+  has,
+  allowBrowserCache,
+  allowLocalFallback,
+  userLabel,
+});
+
+globalThis.LabelKitPermissions = permissions;
+
+const activeUrls = new Set();
+
+export function create(blob) {
+  if (!(blob instanceof Blob)) throw new TypeError('A Blob is required to create a preview URL.');
+  const url = URL.createObjectURL(blob);
+  activeUrls.add(url);
+  return url;
+}
+
+export function release(url) {
+  if (!url) return;
+  URL.revokeObjectURL(url);
+  activeUrls.delete(url);
+}
+
+export function replace(previousUrl, blob) {
+  if (previousUrl) release(previousUrl);
+  return create(blob);
+}
+
+export function releaseAll() {
+  [...activeUrls].forEach(release);
+}
+
+
+export const previewManager = Object.freeze({ create, release, replace, releaseAll });
+globalThis.LabelKitPreview = previewManager;
+
+globalThis.addEventListener?.('pagehide', releaseAll);

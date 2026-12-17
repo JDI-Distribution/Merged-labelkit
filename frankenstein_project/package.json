@@ -1,7 +1,8 @@
 {
   "scripts": {
     "test:unit": "node --test tests/test_*.cjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build": "node scripts/check_frontend.cjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0"

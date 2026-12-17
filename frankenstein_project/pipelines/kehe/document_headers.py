@@ -287,7 +287,7 @@ def _parse_kehe_document_header_from_group(
 def parse_kehe_document_headers(xml_path: str) -> List[Dict[str, Any]]:
     root = ET.parse(xml_path).getroot()
     groups = _extract_bsn_hl_groups(root)
-    count = len(groups) or 1
+    count = len(groups)
     return [
         _parse_kehe_document_header_from_group(xml_path, bsn, hls, group_index=i, group_count=count)
         for i, (bsn, hls) in enumerate(groups, start=1)
@@ -326,7 +326,7 @@ def build_document_shipments(xml_paths: List[str]) -> Dict[str, Any]:
 
         root = ET.parse(xml_path).getroot()
         groups = _extract_bsn_hl_groups(root)
-        group_count = len(groups) or 1
+        group_count = len(groups)
 
         for group_index, (bsn_seg, hl_loops) in enumerate(groups, start=1):
             header = _parse_kehe_document_header_from_group(

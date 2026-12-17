@@ -216,7 +216,6 @@ def test_existing_batch_requires_confirmed_cleanup_before_fresh_start():
 
 def test_http_rejects_cross_origin_browser():
     with TestClient(app) as client:
-        import pytest
         assert client.post('/michaels/temporary/start',headers={'origin':'https://elsewhere.example'}).status_code==403
 
 

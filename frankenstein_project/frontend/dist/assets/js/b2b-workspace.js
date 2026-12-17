@@ -549,7 +549,7 @@
       const edits = JSON.parse(runFields?.preview_edits || '{}');
       return edits && typeof edits === 'object' && !Array.isArray(edits)
         ? Object.fromEntries(Object.entries(edits).filter(([, value]) => typeof value === 'string')) : {};
-    } catch (_) { return {}; }
+    } catch  { return {}; }
   }
 
   function b2bEditablePrintValue(field, defaultValue, className = '', context = {}) {
@@ -718,7 +718,6 @@
 
     const requiredMissing = uniqueTextValues((template?.required_product_fields || []).map(String))
       .filter(field => !String(product[field] ?? '').trim());
-    const barcodePolicy = String(template?.barcode_policy || 'NONE').toUpperCase();
     const barcodeConfigured = !!String(product.gtin || '').trim()
       && !['', 'NONE'].includes(String(product.barcode_type || '').toUpperCase());
     const barcodeRequested = parseBooleanLike(b2bRunFields.print_barcode, false);
@@ -776,7 +775,6 @@
     product = { ...product, ...b2bPreviewEdits(runFields) };
     context = { ...context, runFields };
     const rawValue = (...fields) => b2bPreviewValue(product, directory, runFields, ...fields);
-    const runValue = (...fields) => escapeHtml(rawValue(...fields));
     const printEdit = (field, value, className = '') => b2bEditablePrintValue(field, value, className, context);
     const caption = text => printEdit('caption:' + text, text, 'b2b-label-caption');
     const edit = (field, placeholder, className = '') => b2bEditableValue(product, field, placeholder, className, context);
@@ -784,8 +782,6 @@
     const skuField = Object.hasOwn(b2bPreviewEdits(runFields), 'sku') || String(product?.sku || '').trim() ? 'sku' : 'customer_item_number';
     const customer = rawValue('name', 'storefront') || template?.renderer_options?.customer_default || template?.customer || 'Customer';
     const header = value => printEdit('label_header', value.toUpperCase());
-    const carton = runValue('carton_start') || '1';
-    const total = runValue('carton_total') || '1';
     const sequence = (prefix = 'Box') => `${prefix ? caption(prefix) + ' ' : ''}${runEdit('carton_start', 'Start carton')} ${caption('of')} ${runEdit('carton_total', 'Total cartons')}`;
     const box = sequence(renderer === 'decopac_case_4x6' ? 'Carton No.' : 'Box');
     const options = template?.renderer_options || {};
@@ -1564,7 +1560,7 @@
       };
     }
     b2bOrderFallbackProducts = [];
-    b2bOrderLabelJobs.forEach((job, index) => {
+    b2bOrderLabelJobs.forEach(job => {
       const sourceProduct = normalizeProductRow(job.product || {});
       const templateResolution = window.LabelKitB2BOrderJobs.resolveB2BTemplateChoice({
         templates: b2bLabelTemplates,
@@ -2046,9 +2042,7 @@
 
 
   function getB2BValidationWarnings() {
-    const payload = buildB2BPayload();
     const product = getSelectedB2BProduct();
-    const warnings = [];
     if (isB2BTemplateGalleryMode() && !b2bTemplateIdsForJob().length) return ['Select a label template from the gallery.'];
     if (!b2bSelectedCustomer) return ['Select a customer.'];
     if (!b2bSelectedGroupKey) return ['Select a product configuration.'];
@@ -2199,7 +2193,6 @@
     }
     const jobs = window.LabelKitB2BOrderJobs.expandB2BTemplateJobs(baseJobs);
     const batchMode = orderBatch || jobs.length > 1;
-    const job = jobs[0] || null;
     const estimatedPages = estimateB2BOrderPages(jobs);
     if (!Number.isSafeInteger(estimatedPages) || estimatedPages < 1) {
       setStatus('The requested label count is invalid. Check carton ranges and copies.', 'error');

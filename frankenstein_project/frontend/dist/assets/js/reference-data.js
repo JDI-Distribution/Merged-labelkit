@@ -17,7 +17,7 @@
         } else if (localRows.length) await save();
         render();
         return payload;
-      } catch (_err) {
+      } catch  {
         revision = null;
         setRows(localRows);
         migrate();
@@ -113,17 +113,18 @@
     }
   }
 
-  function loadKeheProductMasterFromStorage() {
+  function readReferenceCache(key, normalizeRows) {
     if (!allowBrowserLocalCache()) return [];
     try {
-      const raw = localStorage.getItem(KEHE_PRODUCT_MASTER_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed.map(normalizeProductRow);
-    } catch (_err) {
+      const rows = JSON.parse(localStorage.getItem(key));
+      return Array.isArray(rows) ? normalizeRows(rows) : [];
+    } catch {
       return [];
     }
+  }
+
+  function loadKeheProductMasterFromStorage() {
+    return readReferenceCache(KEHE_PRODUCT_MASTER_STORAGE_KEY, rows => rows.map(normalizeProductRow));
   }
 
   function saveKeheProductMasterToStorage() {
@@ -133,7 +134,7 @@
         KEHE_PRODUCT_MASTER_STORAGE_KEY,
         JSON.stringify(getKeheProductMasterRows())
       );
-    } catch (_err) {}
+    } catch  {}
   }
 
 
@@ -146,7 +147,7 @@
         renderKeheProductMasterTable();
       }
       return payload;
-    } catch (_err) {
+    } catch  {
       keheProductMasterRows = allowLocalFallback() ? loadKeheProductMasterFromStorage() : [];
       renderKeheProductMasterTable();
       return { rows: keheProductMasterRows, source: allowLocalFallback() ? 'localStorage' : 'unavailable' };
@@ -188,7 +189,7 @@
     return normalizePackagingLevel(level) === 'Each' ? '1' : '';
   }
 
-  function normalizeDefaultCopies(value, level) {
+  function normalizeDefaultCopies(value) {
     const raw = String(value ?? '').trim();
     if (!raw) return '';
     const parsed = parseInt(raw, 10);
@@ -447,16 +448,7 @@
   }
 
   function loadMplProductMasterFromStorage() {
-    if (!allowBrowserLocalCache()) return [];
-    try {
-      const raw = localStorage.getItem(MPL_PRODUCT_MASTER_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed.map(normalizeProductRow);
-    } catch (_err) {
-      return [];
-    }
+    return readReferenceCache(MPL_PRODUCT_MASTER_STORAGE_KEY, rows => rows.map(normalizeProductRow));
   }
 
   function saveMplProductMasterToStorage() {
@@ -464,7 +456,7 @@
     if (!allowBrowserLocalCache()) return;
     try {
       localStorage.setItem(MPL_PRODUCT_MASTER_STORAGE_KEY, JSON.stringify(getAllMplProductMasterRows()));
-    } catch (_err) {}
+    } catch  {}
   }
 
   function ensureMplProductEachRows() {
@@ -1202,7 +1194,7 @@
         mplProductMasterRows[index].case_qty = defaultCaseQtyForLevel(nextLevel);
       }
     } else if (key === 'default_copies') {
-      mplProductMasterRows[index][key] = normalizeDefaultCopies(value, mplProductMasterRows[index].packaging_level);
+      mplProductMasterRows[index][key] = normalizeDefaultCopies(value);
     } else if (key === 'case_qty') {
       mplProductMasterRows[index][key] = normalizeCaseQty(value, mplProductMasterRows[index].packaging_level);
     } else if (key === 'storefront') {
@@ -1288,7 +1280,7 @@
       return;
     }
 
-    const defaultCopies = normalizeManualCopies(normalizeDefaultCopies(row.default_copies || defaultCopiesForLevel(row.packaging_level) || '2', row.packaging_level));
+    const defaultCopies = normalizeManualCopies(normalizeDefaultCopies(row.default_copies || defaultCopiesForLevel(row.packaging_level) || '2'));
     const caseQty = normalizeCaseQty(row.case_qty || defaultCaseQtyForLevel(row.packaging_level), row.packaging_level);
     const prefix = packLevelPrefix(row.packaging_level);
 
@@ -1374,7 +1366,7 @@
 
   function closeSavedMplModal(useHistory = true) {
     if (useHistory) {
-      closeCurrentRouteView('mpl');
+      closeCurrentRouteView(getCurrentPage());
     } else {
       hideSavedMplView();
     }
@@ -1396,7 +1388,7 @@
   function closeExcelImportModal(useHistory = true) {
     if (useHistory) {
       activeExcelImportPreview = null;
-      closeCurrentRouteView('mpl');
+      closeCurrentRouteView(getCurrentPage());
       return;
     }
     hideExcelImportView();
@@ -1508,23 +1500,14 @@
   }
 
   function loadMplDirectoryFromStorage() {
-    if (!allowBrowserLocalCache()) return [];
-    try {
-      const raw = localStorage.getItem(MPL_DIRECTORY_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return expandLegacyMplDirectoryRows(parsed);
-    } catch (_err) {
-      return [];
-    }
+    return readReferenceCache(MPL_DIRECTORY_STORAGE_KEY, expandLegacyMplDirectoryRows);
   }
 
   function saveMplDirectoryToStorage() {
     if (!allowBrowserLocalCache()) return;
     try {
       localStorage.setItem(MPL_DIRECTORY_STORAGE_KEY, JSON.stringify(getMplDirectoryRows()));
-    } catch (_err) {}
+    } catch  {}
   }
 
   function loadMplDirectoryFromBackend() { return directoryTable.load(); }
@@ -1630,7 +1613,7 @@
     return words.slice(0, 2).map(word => word[0]).join('').toUpperCase() || 'AD';
   }
 
-  function renderMplDirectoryRecordView(row, index, canEdit, isDefaultOrigin) {
+  function renderMplDirectoryRecordView(row, index, canEdit) {
     const roleBadges = row.address_roles.map(role => `<span class="directory-record-role">${escapeHtml(directoryRoleLabel([role]))}</span>`).join('');
     const operationalDetails = [
       ['Default label template', row.default_label_template_id],
@@ -1638,8 +1621,8 @@
     const footer = document.getElementById('mpl-directory-editor-footer');
     if (footer) footer.innerHTML = `
       <div class="directory-record-footer-actions">
-        ${['b2b', 'operations'].includes(selectedKit) && directoryHasRole(row, 'SHIP_TO') ? `<button class="btn-secondary" type="button" onclick="useMplDirectoryForB2B(${index})">Use in Label Creator</button>` : ''}
-        ${!['b2b', 'operations'].includes(selectedKit) && directoryHasRole(row, 'SHIP_TO') ? `<button class="btn-secondary" type="button" onclick="openManualMplDcPalletLabel(${index})">Preview label</button>` : ''}
+        ${['b2b', 'operations'].includes(selectedKit) && !isKeheStorefront(row.storefront) && directoryHasRole(row, 'SHIP_TO') ? `<button class="btn-secondary" type="button" onclick="useMplDirectoryForB2B(${index})">Use in Label Creator</button>` : ''}
+        ${(!['b2b', 'operations'].includes(selectedKit) || isKeheStorefront(row.storefront)) && directoryHasRole(row, 'SHIP_TO') ? `<button class="btn-secondary" type="button" onclick="openManualMplDcPalletLabel(${index})">Preview label</button>` : ''}
         ${canEdit ? `<button class="btn-generate" type="button" onclick="editMplDirectoryRecord()">Edit address</button>` : ''}
       </div>`;
     return `<div class="directory-record-view">
@@ -1686,7 +1669,7 @@
       ? `${addressTypeLabel} · ${row.storefront || 'Customer directory'}`
       : 'Update the address once and choose every dropdown where it should appear.';
     if (mplDirectoryEditorMode === 'view') {
-      body.innerHTML = renderMplDirectoryRecordView(row, index, canEdit, isDefaultOrigin);
+      body.innerHTML = renderMplDirectoryRecordView(row, index, canEdit);
       applyPermissionUi();
       return;
     }
@@ -1820,11 +1803,17 @@
   async function useMplDirectoryForB2B(index) {
     const row = mplDirectoryRows[index];
     if (!row) return;
-    b2bSelectedDirectoryIndex = index;
-    b2bSelectedCustomer = normalizeStorefront(row.storefront);
+    if (isKeheStorefront(row.storefront)) return openManualMplDcPalletLabel(index);
     closeMplDirectoryEditor();
     closeMplDirectoryModal(false);
-    await navigateToRoute(selectedKit === 'operations' ? 'operations/labels' : 'b2b', true);
+    if (selectedKit !== 'operations') await navigateToRoute('operations', true);
+    if (getCurrentPage() !== 'operations') return;
+    if (orderDocumentsState.customMode !== 'labels') openOperationsCustomLabels();
+    if (orderDocumentsState.customMode !== 'labels') return;
+    b2bSelectedDirectoryIndex = index;
+    b2bSelectedCustomer = normalizeStorefront(row.storefront);
+    await navigateToRoute('operations/labels', true);
+    renderOperationsWorkspace();
   }
 
   function deleteMplDirectoryRow(index) {
@@ -1894,16 +1883,7 @@
   }
 
   function loadKeheDcDirectoryFromStorage() {
-    if (!allowBrowserLocalCache()) return [];
-    try {
-      const raw = localStorage.getItem(KEHE_DC_DIRECTORY_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed.map(normalizeDcDirectoryRow);
-    } catch (_err) {
-      return [];
-    }
+    return readReferenceCache(KEHE_DC_DIRECTORY_STORAGE_KEY, rows => rows.map(normalizeDcDirectoryRow));
   }
 
   function saveKeheDcDirectoryToStorage() {
@@ -1913,7 +1893,7 @@
         KEHE_DC_DIRECTORY_STORAGE_KEY,
         JSON.stringify(getKeheDcDirectoryRows())
       );
-    } catch (_err) {}
+    } catch  {}
   }
 
   async function loadKeheDcDirectoryFromBackend() {
@@ -1927,7 +1907,7 @@
       }
 
       return payload;
-    } catch (_err) {
+    } catch  {
       keheDcDirectoryRows = allowLocalFallback() ? loadKeheDcDirectoryFromStorage() : [];
       renderKeheDcDirectoryTable();
       return { rows: keheDcDirectoryRows, source: allowLocalFallback() ? 'localStorage' : 'unavailable' };
@@ -2021,5 +2001,5 @@
   }
 
   function openManualMplDcPalletLabel(index) {
-    openManualDcPalletLabelFromRow(mplDirectoryRows[index], () => closeMplDirectoryModal(false));
+    openManualDcPalletLabelFromRow(mplDirectoryRows[index], () => { closeMplDirectoryEditor(); closeMplDirectoryModal(false); });
   }

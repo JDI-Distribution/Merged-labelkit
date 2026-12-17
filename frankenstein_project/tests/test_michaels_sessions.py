@@ -179,7 +179,7 @@ class MichaelsSessionsTests(unittest.TestCase):
             store = SessionStore(root)
             session = store.create("owner", "Shipment", 1, "pdf")
             source = root / "source.pdf"; source.write_bytes(pdf())
-            value, state = run(store, session, source)
+            _, state = run(store, session, source)
             with fitz.open(source) as doc:
                 state.plan([(0, pack(1))], doc, {})
                 changed = pack(1); changed.items[0].qty = 99

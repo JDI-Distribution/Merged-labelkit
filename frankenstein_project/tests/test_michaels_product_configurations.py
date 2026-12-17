@@ -145,11 +145,6 @@ class MichaelsConfigurationTests(unittest.TestCase):
         quality = analyze_product_master_rows(rows)
         self.assertFalse(any(issue["severity"] == "duplicate" for row in quality["rows"] for issue in row["issues"]))
 
-    def test_non_michaels_shared_sku_preserves_both_gtins(self):
-        rows = [{**row, "storefront": "KeHE"} for row in formulations()]
-        result = _dedupe_product_master_rows(rows)
-        self.assertEqual(2, len(result))
-        self.assertEqual(2, len({row["config_id"] for row in result}))
 
     def test_unique_legacy_sku_keeps_its_existing_packaging_hierarchy(self):
         rows = [

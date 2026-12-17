@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import io
 import json
-import re
 import zipfile
 from typing import Any, Dict, List, Optional
 
 import pymupdf as fitz
 
+from labelkit.customer_workflows import _normalized_phrase as _canonical_b2b_customer_text
 from labelkit.order_intake import _partner_customer_id_from_text
 from labelkit.runtime import B2B_LABEL_TEMPLATES_FILE, CUSTOMER_WORKFLOWS
 from pipelines.b2b_labels import MAX_B2B_RENDER_PAGES, b2b_job_page_plan, render_b2b_label_pdf
@@ -37,10 +37,6 @@ def _find_b2b_label_template(template_id: Any) -> Optional[Dict[str, Any]]:
         if str(template.get("template_id") or "").strip().lower() == wanted:
             return template
     return None
-
-
-def _canonical_b2b_customer_text(value: Any) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
 
 
 def _match_known_b2b_customer(value: Any, customers: List[str]) -> str:

@@ -202,7 +202,6 @@ async def generate_for_kit(
         raise HTTPException(status_code=400, detail="Michaels requires at least one shipping-label PDF file.")
 
     # mode is accepted for compatibility with older frontend bundles.
-    _ = mode
 
     temp_dir = Path(tempfile.mkdtemp(prefix=KIT_CONFIG[kit]["temp_prefix"]))
     try:

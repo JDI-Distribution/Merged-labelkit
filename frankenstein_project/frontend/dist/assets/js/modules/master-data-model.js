@@ -138,7 +138,7 @@ export function parseMatchValues(value) {
   try {
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) return parsed.map(item => String(item || '').trim()).filter(Boolean);
-  } catch (_error) {}
+  } catch {}
   return raw.split(/[\n,]+/).map(item => item.trim()).filter(Boolean);
 }
 

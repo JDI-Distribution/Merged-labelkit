@@ -10,8 +10,6 @@
   --master-tint-soft: #f5f8fa;
   --master-border: #cbd7e1;
   --master-border-soft: #dce4ea;
-  --master-text: #20384b;
-  --master-muted: #647787;
 }
 
 #mpl-product-master-modal .editor-dialog,
@@ -111,8 +109,7 @@
 #mpl-product-master-modal .product-master-add-action,
 #mpl-directory-modal .product-master-add-action,
 #mpl-product-master-modal .editor-footer .btn-generate,
-#mpl-directory-modal .editor-footer .btn-generate,
-#mpl-directory-modal .directory-origin-custom .btn-generate {
+#mpl-directory-modal .editor-footer .btn-generate{
   border-color: var(--master-accent-strong);
   background: var(--master-accent-strong);
   color: #fff;
@@ -322,73 +319,11 @@
   white-space: nowrap;
 }
 
-#mpl-product-master-modal .mpl-product-config-row > td {
-  border-color: var(--master-border);
-  background: #e9eef2;
-}
 
-#mpl-product-master-modal .mpl-product-config-editor {
-  min-width: 0;
-  gap: 14px;
-  padding: 14px;
-}
 
-#mpl-product-master-modal .mpl-product-shared-card,
-#mpl-product-master-modal .mpl-product-levels-card,
-#mpl-product-master-modal .mpl-packaging-level-card {
-  min-width: 0;
-  border-color: var(--master-border);
-  box-shadow: 0 4px 12px rgba(34, 55, 72, .04);
-}
 
-#mpl-product-master-modal .mpl-product-shared-card > header,
-#mpl-product-master-modal .mpl-product-levels-card > header,
-#mpl-product-master-modal .mpl-packaging-level-header,
-#mpl-product-master-modal .mpl-product-final-heading {
-  border-color: var(--master-border-soft) !important;
-  border-bottom-color: var(--master-border-soft) !important;
-  background: var(--master-tint-soft);
-  box-shadow: none !important;
-  outline: 0 !important;
-}
 
-#mpl-product-master-modal .mpl-product-shared-card > header::before,
-#mpl-product-master-modal .mpl-product-shared-card > header::after,
-#mpl-product-master-modal .mpl-product-levels-card > header::before,
-#mpl-product-master-modal .mpl-product-levels-card > header::after {
-  display: none !important;
-}
 
-#mpl-product-master-modal .mpl-product-shared-card > header span:first-child,
-#mpl-product-master-modal .mpl-product-levels-card > header span,
-#mpl-product-master-modal .mpl-product-final-heading span,
-#mpl-product-master-modal .mpl-packaging-level-header strong {
-  color: var(--master-accent-deep);
-}
-
-#mpl-product-master-modal .mpl-product-shared-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-#mpl-product-master-modal .mpl-product-shared-grid label,
-#mpl-product-master-modal .mpl-product-final-grid label,
-#mpl-product-master-modal .mpl-product-summary-grid label,
-#mpl-product-master-modal .mpl-packaging-primary-grid label,
-#mpl-product-master-modal .mpl-packaging-dimension-grid label,
-#mpl-product-master-modal .mpl-packaging-advanced label {
-  min-width: 0;
-}
-
-#mpl-product-master-modal .mpl-product-shared-grid input,
-#mpl-product-master-modal .mpl-product-shared-grid select,
-#mpl-product-master-modal .mpl-product-final-grid input,
-#mpl-product-master-modal .mpl-product-summary-grid input,
-#mpl-product-master-modal .mpl-product-summary-grid select,
-#mpl-product-master-modal .mpl-packaging-primary-grid input,
-#mpl-product-master-modal .mpl-packaging-primary-grid select,
-#mpl-product-master-modal .mpl-packaging-dimension-grid input,
-#mpl-product-master-modal .mpl-packaging-advanced input,
-#mpl-product-master-modal .mpl-packaging-advanced select,
 #mpl-product-master-modal .searchable-select {
   width: 100%;
   min-width: 0;
@@ -396,59 +331,11 @@
   box-sizing: border-box;
 }
 
-#mpl-product-master-modal .mpl-product-final-details {
-  min-width: 0;
-  border-color: var(--master-border-soft);
-  background: #fbfcfd;
-}
 
-#mpl-product-master-modal .mpl-product-final-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 
-#mpl-product-master-modal .mpl-product-final-grid input[readonly] {
-  border-style: dashed;
-  background: #edf2f5;
-  color: var(--master-accent-deep);
-  font-weight: 800;
-}
 
-#mpl-product-master-modal .mpl-product-no-levels {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 18px;
-  border: 1px dashed var(--master-border);
-  border-radius: 10px;
-  background: #f8fafb;
-  color: var(--master-muted);
-}
-
-#mpl-product-master-modal .mpl-product-no-levels strong {
-  color: var(--master-accent-deep);
-}
-
-#mpl-product-master-modal .mpl-product-level-add {
-  max-width: 240px;
-  border-color: #aebfcd;
-  color: var(--master-accent-deep);
-}
-
-#mpl-product-master-modal .mpl-packaging-level-header strong {
-  overflow-wrap: anywhere;
-}
-
-#mpl-product-master-modal .mpl-packaging-advanced summary {
-  color: var(--master-accent-deep);
-}
 
 /* Directory list and editor */
-#mpl-directory-modal .directory-origin-custom {
-  min-width: 0;
-  border-color: #b8c8d4;
-  background: #f6f9fb;
-  box-shadow: 0 8px 20px rgba(39, 61, 79, .07);
-}
 
 #mpl-directory-modal .directory-list-heading {
   grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.35fr) minmax(100px, .35fr) minmax(84px, auto);
@@ -513,9 +400,7 @@
 }
 
 #mpl-directory-modal .directory-card-title,
-#mpl-directory-modal .directory-card-editor-heading strong,
-#mpl-directory-modal .directory-address-heading > div strong,
-#mpl-directory-modal .directory-origin-choice strong {
+#mpl-directory-modal .directory-address-heading > div strong{
   color: var(--master-accent-deep);
 }
 
@@ -524,45 +409,7 @@
   color: var(--master-accent-deep);
 }
 
-#mpl-directory-modal .directory-card-editor-actions .btn-table-preview {
-  border-color: var(--master-accent-strong);
-  background: var(--master-accent-strong);
-  color: #fff;
-}
-
-#mpl-directory-modal .directory-card-editor-actions .btn-table-preview:hover {
-  background: #2c485f;
-}
-
-#mpl-directory-modal .directory-card-body {
-  min-width: 0;
-  padding: 16px;
-  background: #f5f7f9;
-}
-
-#mpl-directory-modal .directory-card-editor-heading {
-  min-width: 0;
-  border-color: var(--master-border);
-  box-shadow: 0 4px 12px rgba(32, 54, 72, .07);
-}
-
-#mpl-directory-modal .directory-card-editor-actions {
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
 #mpl-directory-modal .directory-autosave-badge {
-  background: #e8eef3;
-  color: var(--master-accent-deep);
-}
-
-#mpl-directory-modal .directory-card-body .directory-identity-grid {
-  grid-template-columns: minmax(190px, 1.15fr) minmax(110px, .5fr) minmax(190px, 1.05fr) minmax(150px, .7fr) minmax(190px, .8fr);
-  align-items: end;
-}
-
-#mpl-directory-modal .mpl-field-group-label {
-  border-left-color: var(--master-accent);
   background: #e8eef3;
   color: var(--master-accent-deep);
 }
@@ -577,23 +424,8 @@
   background: #fafbfc;
 }
 
-#mpl-directory-modal .directory-origin-choice {
-  min-width: 0;
-  border-color: var(--master-border-soft);
-  background: #f3f6f8;
-}
-
 #mpl-directory-modal .directory-copy-address {
   color: var(--master-accent-strong);
-}
-
-#mpl-directory-modal .directory-optional-details {
-  border-color: var(--master-border);
-}
-
-#mpl-directory-modal .directory-optional-details > summary {
-  color: var(--master-accent-deep);
-  background: #f1f5f7;
 }
 
 #mpl-directory-modal input,
@@ -900,8 +732,7 @@ body[data-module] .editor-panel.master-record-editor-panel {
 .master-record-editor-panel .mpl-product-levels-card,
 .master-record-editor-panel .mpl-packaging-level-card,
 .master-record-editor-panel .master-address-card,
-.master-record-editor-panel .directory-destination-workbench,
-.master-record-editor-panel .directory-optional-details {
+.master-record-editor-panel .directory-destination-workbench{
   min-width: 0;
   border: 1px solid var(--master-border);
   border-radius: 12px;
@@ -925,10 +756,6 @@ body[data-module] .editor-panel.master-record-editor-panel {
 
 #mpl-product-editor-modal .master-product-shared-grid {
   grid-template-columns: minmax(150px, .7fr) minmax(170px, .8fr) minmax(180px, 1fr) minmax(180px, 1fr) minmax(160px, .75fr);
-}
-
-.master-record-editor-panel .mpl-product-final-grid {
-  grid-template-columns: repeat(2, minmax(220px, 1fr));
 }
 
 .master-record-editor-panel label,
@@ -960,19 +787,6 @@ body[data-module] .editor-panel.master-record-editor-panel {
   border-color: var(--master-accent);
   box-shadow: 0 0 0 3px rgba(70, 98, 122, .12);
   outline: none;
-}
-
-.master-record-editor-panel .mpl-product-final-grid input[readonly] {
-  border-style: dashed;
-  background: #edf2f5;
-  color: var(--master-accent-deep);
-  font-weight: 800;
-}
-
-.master-record-editor-panel .master-each-label-settings {
-  margin: 0 16px 16px;
-  border: 1px solid var(--master-border-soft);
-  border-radius: 10px;
 }
 
 .master-address-editor-heading {
@@ -1065,8 +879,6 @@ body[data-module] .editor-panel.master-record-editor-panel {
 .master-record-editor-panel .master-address-workbench {
   padding: 16px;
 }
-
-.master-record-popup-actions,
 .master-record-danger-zone {
   display: flex;
   align-items: center;
@@ -1113,13 +925,7 @@ body[data-module] .editor-panel.master-record-editor-panel {
     justify-content: flex-start;
   }
 
-  #mpl-product-master-modal .mpl-product-shared-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 
-  #mpl-directory-modal .directory-card-body .directory-identity-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 1100px) {
@@ -1143,22 +949,6 @@ body[data-module] .editor-panel.master-record-editor-panel {
     display: none;
   }
 
-  #mpl-product-master-modal .mpl-product-final-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  #mpl-directory-modal .directory-card-body .directory-identity-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  #mpl-directory-modal .directory-origin-choice {
-    grid-template-columns: minmax(220px, 1fr) minmax(240px, 1fr);
-  }
-
-  #mpl-directory-modal .directory-origin-choice > button {
-    grid-column: 2;
-    justify-self: start;
-  }
 }
 
 @media (max-width: 760px) {
@@ -1316,29 +1106,7 @@ body[data-module] .editor-panel.master-record-editor-panel {
     padding-inline: 8px;
   }
 
-  #mpl-product-master-modal .mpl-product-shared-grid,
-  #mpl-product-master-modal .mpl-product-final-grid,
-  #mpl-product-master-modal .mpl-packaging-primary-grid,
-  #mpl-directory-modal .directory-card-body .directory-identity-grid,
-  #mpl-directory-modal .directory-origin-choice,
-  #mpl-directory-modal .directory-origin-custom,
-  #mpl-directory-modal .directory-address-grid {
-    grid-template-columns: 1fr;
-  }
 
-  #mpl-product-master-modal .mpl-product-description-field,
-  #mpl-directory-modal .mpl-field-wide {
-    grid-column: auto;
-  }
-
-  #mpl-directory-modal .directory-origin-choice > button {
-    grid-column: auto;
-    justify-self: stretch;
-  }
-
-  #mpl-directory-modal .directory-card-body {
-    padding: 11px;
-  }
 
   #mpl-product-master-modal .kehe-product-master-scroll,
   #mpl-directory-modal .mpl-directory-card-list {
@@ -1392,10 +1160,6 @@ body[data-module] .editor-panel.master-record-editor-panel {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .master-record-editor-panel .mpl-product-final-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   #mpl-directory-modal .directory-list-heading {
     display: none;
   }
@@ -1434,14 +1198,11 @@ body[data-module] .editor-panel.master-record-editor-panel {
   .master-record-editor-panel .master-product-shared-grid,
   #mpl-product-editor-modal .master-product-shared-grid,
   .master-record-editor-panel .directory-identity-grid,
-  .master-record-editor-panel .mpl-product-final-grid,
   .master-record-editor-panel .mpl-packaging-primary-grid,
   .master-record-editor-panel .mpl-packaging-dimension-grid,
   .master-record-editor-panel .mpl-unified-fields-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .master-record-popup-actions,
   .master-record-danger-zone {
     align-items: stretch;
     flex-direction: column;

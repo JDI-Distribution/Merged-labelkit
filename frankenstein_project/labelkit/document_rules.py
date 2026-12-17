@@ -9,9 +9,9 @@ import json
 
 from pipelines.b2b_labels.renderer import _preview_edits
 from labelkit.product_quality import gtin_check_digit_valid, _positive_number
-from pipelines.kehe.common import _format_lbs, _parse_float, _MPL_PALLET_TARE_LBS, _MPL_PALLET_BUFFER_FACTOR
+from pipelines.kehe.common import _format_lbs, _parse_float, _MPL_PALLET_TARE_LBS, _MPL_PALLET_BUFFER_FACTOR, current_mpl_warnings
 from pipelines.kehe.product_master import apply_product_master_to_mpl_draft, _match_product_master_row, sync_mpl_pallet_total_weight
-from pipelines.kehe.tihi_layout import _mpl_build_tihi_entries, _mpl_tihi_constraints, _mpl_round_product_weight_for_pallet
+from pipelines.kehe.tihi_layout import _mpl_build_tihi_entries, _mpl_tihi_constraints, _mpl_round_product_weight_for_pallet, _mpl_pallet_dimensions_text
 
 
 def document_readiness(kind, draft, templates=()):
@@ -73,7 +73,7 @@ def document_readiness(kind, draft, templates=()):
                 for field, label in (('item_number', 'Item Number'), ('description', 'Item Description')):
                     if not item.get(field):
                         add(sku, f'{label} is missing.', 'product')
-            for warning in mpl.get('warnings') or []:
+            for warning in current_mpl_warnings(mpl):
                 add(mpl.get('customer_po_number') or f'MPL {index + 1}', warning, 'review')
     else:
         for index, label in enumerate(draft.get('pack_labels' if kind == 'packLabels' else 'pallets') or []):
@@ -240,6 +240,7 @@ def auto_palletize(mpl, products):
         demand[key] = demand.get(key, 0) - ordered
         row['line'] = index + 1
     mpl.update(items=items, _pallet_ids=list(weights), _pallet_weights=weights, total_pallets=str(len(weights) or 1))
+    mpl.pop('_pallet_height_overrides', None)
     previous_warnings = mpl.get('_auto_palletize_warnings') or []
     mpl['warnings'] = list(dict.fromkeys([*(warning for warning in mpl.get('warnings', []) if warning not in previous_warnings), *warnings]))
     mpl['_auto_palletize_warnings'] = warnings
@@ -254,7 +255,10 @@ def pallet_plan(mpl, products, action='plan'):
     if action == 'auto':
         auto_palletize(mpl, products)
     entries, warnings = _mpl_build_tihi_entries(mpl, mpl.get('items') or [])
-    mpl['_pallet_dimensions'] = {row['pallet_label']: f"{row['constraints']['max_length_in']:g} x {row['constraints']['max_width_in']:g} x {row['loaded_height']:g} in" for row in entries}
+    mpl['_pallet_dimensions'] = {row['pallet_label']: _mpl_pallet_dimensions_text(mpl, row['pallet_label'], row['constraints'], row['loaded_height']) for row in entries}
+    for pallet_id in mpl.get('_pallet_height_overrides') or {}:
+        if pallet_id not in mpl['_pallet_dimensions']:
+            mpl['_pallet_dimensions'][pallet_id] = _mpl_pallet_dimensions_text(mpl, pallet_id, _mpl_tihi_constraints(mpl, pallet_id))
     mpl['_pallet_tihi'] = {row['pallet_label']: f"{row['ti']} x {row['hi']}" for row in entries}
     signature = hashlib.sha256(json.dumps({
         'items': [{key: item.get(key) for key in ('location_on_pallet', 'qty_on_pallet', 'total_shipped', 'length_in', 'width_in', 'height_in', 'unit_weight_lbs', 'sku')}

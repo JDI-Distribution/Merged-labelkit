@@ -256,8 +256,6 @@ def _audit_row_changes(
                 "filename": filename,
             })
             continue
-        if old is None or new is None:
-            continue
         for field in sorted(set(old) | set(new)):
             old_value = _audit_value(old.get(field))
             new_value = _audit_value(new.get(field))

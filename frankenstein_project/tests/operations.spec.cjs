@@ -856,7 +856,6 @@ test('Custom label generation appears in Finished Files and opens its PDF previe
   await expect(page.locator('#btn-generate-operations-documents')).toHaveText('Continue to Label Preview');
   await page.evaluate(()=>{const p=document.getElementById('operations-workspace-page');p.scrollTop=p.scrollHeight;});
   await page.locator('#btn-operations-bottom-continue').click();
-  const readiness = page.locator('#workflow-readiness-modal');
   await continueLabelReadiness(page);
   await expect(page).toHaveURL(/operations\/preview/);
   await expect(page.getByRole('link', { name: 'Save PDF' })).toBeVisible();

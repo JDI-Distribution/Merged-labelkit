@@ -210,7 +210,7 @@ async def confirm_mpl_product_master_import(request: Request, payload: Dict[str,
 async def confirm_mpl_directory_import(request: Request, payload: Dict[str, Any]) -> JSONResponse:
     _require_permission(request, "table_crud")
     imported_rows = _payload_rows(payload)
-    imported_rows = _canonicalize_import_rows([r for r in imported_rows if isinstance(r, dict)], "mpl_directory")
+    imported_rows = _canonicalize_import_rows(imported_rows, "mpl_directory")
     current_rows = _datastore_load_dc_directory(request)
     if current_rows is None:
         current_rows = _shared_dc_directory_file_read()

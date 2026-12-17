@@ -11,6 +11,38 @@ from pipelines.kehe.product_master import sync_mpl_pallet_total_weight
 
 
 class MplTemplateTests(unittest.TestCase):
+    def test_measured_height_prints_without_changing_the_pallet_plan(self):
+        from labelkit.document_rules import pallet_plan
+        from labelkit.draft_storage import encode_draft_row, decode_draft_row
+        for template in ('decopac', 'dutch_bros', 'fancy'):
+            with self.subTest(template=template):
+                draft = self._draft(template)
+                mpl = draft['packing_lists'][0]
+                automatic = pallet_plan(mpl, draft['product_master'])
+                mpl['_pallet_height_overrides'] = {'1': 77.25}
+                measured = pallet_plan(mpl, draft['product_master'])
+                self.assertEqual(automatic['entries'], measured['entries'])
+                self.assertEqual(automatic['signature'], measured['signature'])
+                self.assertEqual(measured['mpl']['_pallet_dimensions']['1'], '48 x 40 x 77.25 in')
+                self.assertIn('48 x 40 x 77.25 in', self._render_first_page_text(draft))
+                stored = encode_draft_row({'draft': draft}, '2026-12-15T00:00:00Z')
+                self.assertEqual(decode_draft_row(stored)['draft']['packing_lists'][0]['_pallet_height_overrides'], {'1': 77.25})
+                del mpl['_pallet_height_overrides']
+                self.assertEqual(pallet_plan(mpl, draft['product_master'])['mpl']['_pallet_dimensions'], automatic['mpl']['_pallet_dimensions'])
+
+    def test_measured_height_validation_and_auto_palletize_reset(self):
+        from labelkit.document_rules import pallet_plan
+        draft = self._draft('decopac')
+        mpl = draft['packing_lists'][0]
+        for value in (-1, 0, 'invalid', float('inf')):
+            with self.subTest(value=value):
+                mpl['_pallet_height_overrides'] = {'1': value}
+                with self.assertRaises(ValueError):
+                    pallet_plan(mpl, draft['product_master'])
+        mpl['_pallet_height_overrides'] = {'1': 77.25}
+        rebuilt = pallet_plan(mpl, draft['product_master'], action='auto')
+        self.assertNotIn('_pallet_height_overrides', rebuilt['mpl'])
+
     _ONE_PIXEL_PNG = "data:image/png;base64," + base64.b64encode(
         b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDAT\x08\xd7c\xf8\xcf\xc0\xf0\x1f\x00\x05\x00\x01\xff\x89\x99=\x1d\x00\x00\x00\x00IEND\xaeB`\x82"
     ).decode("ascii")

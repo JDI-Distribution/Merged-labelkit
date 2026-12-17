@@ -96,21 +96,7 @@
       display: flex;
       flex-direction: column;
     }
-    .editor-card-header {
-      padding: 12px 14px;
-      background: #f8fafc;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 800;
-      flex-shrink: 0;
-    }
-    .editor-card-scroll {
-      overflow-y: auto;
-      flex: 1;
-      min-height: 0;
-    }
+
     .editor-grid {
       padding: 14px;
       display: grid;
@@ -144,16 +130,7 @@
       font-size: 12px;
       line-height: 1.45;
     }
-    .editor-table-wrap { padding: 14px; overflow-x: auto; }
-    .editor-table { width: 100%; border-collapse: collapse; min-width: 1200px; }
-    .editor-table th,
-    .editor-table td { border: 1px solid var(--border); padding: 6px; vertical-align: top; }
-    .editor-table th { background: #f8fafc; font-size: 11px; text-transform: uppercase; color: var(--slate); }
-    .editor-table input,
-    .editor-table textarea {
-      width: 100%; border: 1px solid #dbe3ee;
-      border-radius: 6px; padding: 6px; font-size: 12px;
-    }
+
     .editor-footer {
       padding: 14px 18px;
       border-top: 1px solid var(--border);
@@ -192,14 +169,8 @@
       min-width: 168px;
     }
 
-
     /* ── MPL pallet drag editor ── */
-    .mpl-pallet-editor {
-      padding: 14px;
-      border-top: 1px solid var(--border);
-      display: grid;
-      gap: 12px;
-    }
+
     .mpl-pallet-toolbar {
       display: flex;
       align-items: center;
@@ -211,120 +182,14 @@
       border-radius: 12px;
       padding: 10px 12px;
     }
-    .mpl-pallet-toolbar-title {
-      font-size: 12px;
-      font-weight: 800;
-      color: var(--jdi-charcoal);
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-    }
+
     .mpl-pallet-toolbar-subtitle {
       margin-top: 3px;
       font-size: 11px;
       color: var(--slate);
       line-height: 1.4;
     }
-    .mpl-pallet-toolbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .mpl-pallet-board {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-      gap: 12px;
-      align-items: start;
-    }
-    .mpl-pallet-box {
-      border: 1px solid var(--border);
-      background: #ffffff;
-      border-radius: 14px;
-      overflow: hidden;
-      min-width: 0;
-    }
-    .mpl-pallet-box.unassigned {
-      border-color: #fde68a;
-      background: #fffbeb;
-    }
-    .mpl-pallet-box-header {
-      padding: 10px 11px;
-      background: #f8fafc;
-      border-bottom: 1px solid var(--border);
-      display: grid;
-      gap: 8px;
-    }
-    .mpl-pallet-box.unassigned .mpl-pallet-box-header {
-      background: #fef3c7;
-      border-bottom-color: #fde68a;
-    }
-    .mpl-pallet-title-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .mpl-pallet-title {
-      font-size: 12px;
-      font-weight: 900;
-      color: var(--jdi-charcoal);
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
-    .mpl-pallet-count {
-      font-size: 10.5px;
-      color: var(--slate);
-      background: white;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 2px 7px;
-      white-space: nowrap;
-    }
-    .mpl-pallet-weight-row {
-      display: grid;
-      grid-template-columns: 82px minmax(0, 1fr);
-      align-items: center;
-      gap: 8px;
-      font-size: 11px;
-      color: var(--slate);
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.45px;
-    }
-    .mpl-pallet-weight-row input {
-      width: 100%;
-      border: 1px solid #dbe3ee;
-      border-radius: 8px;
-      padding: 7px 8px;
-      font-size: 12px;
-      background: white;
-      color: var(--jdi-charcoal);
-      text-transform: none;
-      letter-spacing: 0;
-      font-weight: 600;
-    }
-    .mpl-pallet-drop {
-      min-height: 110px;
-      padding: 10px;
-      display: grid;
-      gap: 8px;
-      align-content: start;
-      transition: background 0.15s ease, box-shadow 0.15s ease;
-    }
-    .mpl-pallet-drop.drag-over {
-      background: #eff6ff;
-      box-shadow: inset 0 0 0 2px #93c5fd;
-    }
-    .mpl-empty-drop {
-      border: 1px dashed #cbd5e1;
-      border-radius: 10px;
-      padding: 13px 10px;
-      text-align: center;
-      color: var(--slate);
-      font-size: 12px;
-      line-height: 1.4;
-      background: rgba(255,255,255,0.62);
-    }
+
     .mpl-pallet-item {
       background: white;
       border: 1px solid #dbe3ee;
@@ -336,55 +201,7 @@
       cursor: grab;
     }
     .mpl-pallet-item:active { cursor: grabbing; }
-    .mpl-item-head {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      align-items: flex-start;
-    }
-    .mpl-item-title {
-      font-size: 12px;
-      font-weight: 900;
-      color: var(--jdi-charcoal);
-      line-height: 1.25;
-    }
-    .mpl-drag-hint {
-      font-size: 10px;
-      color: var(--slate-light);
-      white-space: nowrap;
-      padding-top: 2px;
-    }
-    .mpl-item-fields {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 7px;
-    }
-    .mpl-item-field.full { grid-column: 1 / -1; }
-    .mpl-item-field label {
-      display: block;
-      font-size: 9.5px;
-      font-weight: 800;
-      color: var(--slate);
-      text-transform: uppercase;
-      letter-spacing: 0.45px;
-      margin-bottom: 3px;
-    }
-    .mpl-item-field input,
-    .mpl-item-field textarea {
-      width: 100%;
-      border: 1px solid #e2e8f0;
-      border-radius: 7px;
-      padding: 6px 7px;
-      font-size: 11.5px;
-      color: var(--jdi-charcoal);
-      background: #fff;
-    }
-    .mpl-item-field textarea { min-height: 52px; resize: vertical; }
-    .mpl-item-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 6px;
-    }
+
     .btn-mini-danger {
       border: 1px solid #fecaca;
       background: #fef2f2;
@@ -424,8 +241,6 @@
       cursor: not-allowed;
       box-shadow: none;
     }
-
-
 
     /* ── PDF-like KeHE review editors ── */
     .editor-dialog.pdf-editor-dialog {
@@ -766,30 +581,7 @@
       font-size: 10px;
       line-height: 1.15;
     }
-    .mpl-brand-banner {
-      min-height: 42px;
-      border-left: 8px solid var(--mpl-accent);
-      background: var(--mpl-primary);
-      color: var(--mpl-on-primary);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding: 7px 12px;
-    }
-    .mpl-brand-banner strong {
-      font-size: 17px;
-      font-weight: 900;
-      letter-spacing: 0.3px;
-      text-transform: uppercase;
-    }
-    .mpl-brand-banner span {
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: 0.45px;
-      opacity: 0.92;
-      text-transform: uppercase;
-    }
+
     .standard-mpl-letterhead {
       min-height: 112px;
       border: 1px solid color-mix(in srgb, var(--mpl-primary) 35%, #d1d5db);
@@ -903,10 +695,7 @@
     .mpl-template-decopac .mpl-pdf-title .mpl-title-input {
       text-align: left;
     }
-    .mpl-template-dutch_bros .mpl-brand-banner {
-      border-left-width: 12px;
-      border-right: 12px solid var(--mpl-accent);
-    }
+
     .mpl-brand-logo-wrap {
       width: 300px;
       min-width: 210px;
@@ -936,6 +725,7 @@
       overflow: visible;
     }
     .mpl-brand-logo.pfg-safe {
+      place-self: center;
       width: 78px;
       height: 78px;
       max-width: 78px;
@@ -947,14 +737,7 @@
       width: 82%;
       height: 82%;
     }
-    .mpl-brand-banner .mpl-brand-logo-wrap {
-      width: 230px;
-      min-width: 190px;
-      height: 66px;
-      border: 0;
-      border-radius: 5px;
-      padding: 4px 8px;
-    }
+
     .standalone-mpl-toolbar {
       display: flex;
       align-items: center;
@@ -1130,23 +913,7 @@
     .decopac-description-cell .mpl-product-picker label { display: none; }
     .decopac-description-cell select { min-height: 24px; font-size: 8px; padding: 2px 4px; }
     .decopac-description-cell textarea { min-height: 36px; }
-    .decopac-delete {
-      width: 22px;
-      height: 22px;
-      border: 1px solid #fecaca;
-      border-radius: 50%;
-      background: #fff;
-      color: #b91c1c;
-      font-size: 15px;
-      font-weight: 900;
-      cursor: pointer;
-    }
-    .decopac-table td:first-child .decopac-delete {
-      position: absolute;
-      right: -1px;
-      top: -1px;
-      transform: scale(.72);
-    }
+
     .decopac-empty { padding: 18px !important; color: #64748b; font-size: 10px; text-align: center; }
     .decopac-summary-title {
       margin-top: 6px;

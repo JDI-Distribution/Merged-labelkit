@@ -60,18 +60,21 @@
         mpl.total_weight = payload.mpl.total_weight;
       }
       mpl._pallet_dimensions = payload.mpl._pallet_dimensions;
+      if (action === 'auto') delete mpl._pallet_height_overrides;
       mpl._pallet_tihi = payload.mpl._pallet_tihi;
       state.key = JSON.stringify(palletPlanInput(mpl, draft));
       state.result = { entries: payload.entries.map(entry => palletPlanView(entry)), warnings: payload.warnings, constraints: payload.constraints, signature: payload.signature };
       if (!detached && action === 'plan' && activeKeheDocumentType === 'masterPackingList' && !window.documentPipelineActive) {
         const focused = document.activeElement, path = focused?.dataset?.draftPath;
+        const dimension = focused?.dataset?.palletDimension;
         const selection = path ? [focused.selectionStart, focused.selectionEnd] : null;
         renderDocumentEditor(activeKeheDocumentType, draft, { refreshOnly: true });
         if (path) {
           const input = [...document.querySelectorAll('[data-draft-path]')].find(element => element.dataset.draftPath === path);
           input?.focus({ preventScroll: true });
-          try { input?.setSelectionRange(...selection); } catch (_err) {}
+          try { input?.setSelectionRange(...selection); } catch {}
         }
+        else if (dimension) document.querySelector(`[data-pallet-dimension="${CSS.escape(dimension)}"]`)?.focus({preventScroll:true});
       }
       return state.result;
     }).catch(error => { state.error = error; throw error; });
@@ -528,7 +531,7 @@
       </div>`;
   }
 
-  function renderMplTiHiCard(entry, mplIndex, constraints, isHighlighted = false) {
+  function renderMplTiHiCard(entry, constraints, isHighlighted = false) {
     return `
       <div class="tihi-card${isHighlighted ? ' highlight' : ''}">
         <div class="tihi-card-head">
@@ -667,7 +670,7 @@
     const palletId = isSettings ? '' : decodeURIComponent(parts.slice(isEdit ? 3 : 2).join('/') || '');
     const mpl = getMpl(mplIndex);
     if (!mpl || !activeKeheDocumentDraft) return;
-    applyProductMasterToDraft(activeKeheDocumentDraft, true);
+    applyProductMasterToDraft(activeKeheDocumentDraft);
     (activeKeheDocumentDraft.packing_lists || []).forEach((list, index) => {
       list._show_tihi = index === mplIndex;
     });
@@ -759,7 +762,7 @@
       }
     }
     if (activeKeheDocumentDraft) {
-      applyProductMasterToDraft(activeKeheDocumentDraft, false);
+      applyProductMasterToDraft(activeKeheDocumentDraft);
     }
     await autoPalletizeMpl(mplIndex, { render: true, showStatus: false });
     mpl._show_tihi = true;
@@ -847,7 +850,7 @@
                   <span>Pallet ${escapeHtml(entry.palletLabel)}</span>
                   <span>${escapeHtml(String((entry.groups || []).length))} item group(s)</span>
                 </div>
-                ${renderMplTiHiCard(entry, mplIndex, entry.constraints || constraints, normalizePalletId(entry.palletLabel) === focusPallet)}
+                ${renderMplTiHiCard(entry, entry.constraints || constraints, normalizePalletId(entry.palletLabel) === focusPallet)}
               </section>`).join('')
             : (showPreview ? '<div class="tihi-empty">No TI-Hi diagram could be generated for this MPL.<br>Add Case dimensions and Case weight for the palletized SKU rows in the product master, then render again.</div>' : '')}
         </div>

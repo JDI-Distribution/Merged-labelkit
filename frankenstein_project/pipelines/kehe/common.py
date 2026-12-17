@@ -371,6 +371,20 @@ def _derive_case_upc(item: Item) -> str:
     return ""
 
 
+def current_mpl_warnings(mpl):
+    """Preserve source warnings unless the corresponding missing field is now filled."""
+    for warning in mpl.get('warnings') or []:
+        missing = re.fullmatch(r'Line (\d+): missing (item UPC|quantity|expiration date)', str(warning))
+        if missing:
+            item = next((row for pos, row in enumerate(mpl.get('items') or [], 1)
+                         if str(row.get('line') or pos) == missing[1]), {})
+            field = {'item UPC': 'item_number', 'quantity': 'qty_on_pallet', 'expiration date': 'expiration_date'}[missing[2]]
+            value = item.get(field)
+            if ((_parse_float(value) or 0) > 0 if field == 'qty_on_pallet' else str(value or '').strip()):
+                continue
+        yield warning
+
+
 def _aggregate_mpl_items_for_editor(
     packs: List[Pack],
     warnings: List[str],

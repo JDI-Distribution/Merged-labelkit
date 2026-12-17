@@ -22,18 +22,6 @@ from reportlab.lib.units import inch
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
-SUPPORTED_RENDERERS = {
-    "generic_1_4x6",
-    "generic_2barcode_4x6",
-    "bulk_further_processing_4x6",
-    "compact_case_3x3",
-    "decopac_case_4x6",
-    "disney_case_3x3",
-    "fancy_pallet_3x3",
-    "mixed_case_3x1_5",
-    "standard_case_4x6",
-    "standard_case_vertical_4x6",
-}
 MAX_B2B_RENDER_PAGES = 1000
 
 
@@ -73,7 +61,7 @@ def _render_positive_int(value: Any, field: str, default: int = 1) -> int:
     return int(number)
 
 
-def _wrap(text: str, font: str, size: float, max_width: float, max_lines: int = 4) -> List[str]:
+def _wrap(text: str, font: str, size: float, max_width: float) -> List[str]:
     words = _text(text).split()
     if not words:
         return []
@@ -105,24 +93,6 @@ def _wrap(text: str, font: str, size: float, max_width: float, max_lines: int = 
     return lines
 
 
-def _fit_lines(
-    text: Any,
-    font: str,
-    size: float,
-    max_width: float,
-    max_lines: int,
-    *,
-    min_size: float = 3.5,
-) -> Tuple[List[str], float]:
-    fitted_size = size
-    while fitted_size > min_size:
-        lines = _wrap(_text(text), font, fitted_size, max_width, max_lines=max_lines)
-        if len(lines) <= max_lines:
-            return lines, fitted_size
-        fitted_size = max(min_size, fitted_size - 0.5)
-    return _wrap(_text(text), font, fitted_size, max_width, max_lines=max_lines), fitted_size
-
-
 def _draw_fitted_line(
     c: canvas.Canvas,
     text: Any,
@@ -151,31 +121,6 @@ def _draw_fitted_line(
         c.drawString(x, y, value)
 
 
-def _draw_wrapped(
-    c: canvas.Canvas,
-    text: Any,
-    x: float,
-    y: float,
-    max_width: float,
-    *,
-    font: str = "Helvetica",
-    size: float = 10,
-    leading: float | None = None,
-    max_lines: int = 4,
-    centered: bool = False,
-) -> float:
-    lines, fitted_size = _fit_lines(text, font, size, max_width, max_lines)
-    fitted_leading = (leading or size * 1.18) * (fitted_size / size)
-    for line in lines:
-        c.setFont(font, fitted_size)
-        if centered:
-            c.drawCentredString(x + (max_width / 2), y, line)
-        else:
-            c.drawString(x, y, line)
-        y -= fitted_leading
-    return y
-
-
 def _draw_wrapped_in_box(
     c: canvas.Canvas,
     text: Any,
@@ -193,7 +138,7 @@ def _draw_wrapped_in_box(
     fitted_size = size
     # top_y is the first baseline; reserve descent below the last baseline.
     while True:
-        lines = _wrap(_text(text), font, fitted_size, max_width, max_lines=9999)
+        lines = _wrap(_text(text), font, fitted_size, max_width)
         leading = fitted_size * 1.18
         needed = max(0, len(lines) - 1) * leading + fitted_size * 0.25
         if len(lines) <= max_lines and needed <= max(0, top_y - bottom_y):
@@ -210,23 +155,6 @@ def _draw_wrapped_in_box(
             c.drawString(x, y, line)
         y -= leading
     return y
-
-
-def _draw_value_row(
-    c: canvas.Canvas,
-    label: str,
-    value: Any,
-    x: float,
-    y: float,
-    width: float,
-    *,
-    size: float = 9,
-    label_width: float = 0.88 * inch,
-) -> float:
-    c.setFont("Helvetica-Bold", size)
-    c.drawString(x, y, label)
-    c.setFont("Helvetica", size)
-    return _draw_wrapped(c, value, x + label_width, y, width - label_width, size=size, max_lines=2)
 
 
 def _draw_rows_in_box(c, rows, x, top, width, bottom, *, size=10, label_width=64):
@@ -736,35 +664,33 @@ def _page_size(template: Dict[str, Any]) -> Tuple[float, float]:
     return width * inch, height * inch
 
 
+def _compact_renderer(template):
+    options = template.get("renderer_options") if isinstance(template.get("renderer_options"), dict) else {}
+    return partial(_draw_compact_case,
+                   customer_default=_text(options.get("customer_default")) or _text(template.get("name")) or "CASE PACK",
+                   show_invoice=bool(options.get("show_invoice")), show_barcode=bool(options.get("show_barcode")))
+
+
+_RENDERERS = {
+    "generic_1_4x6": lambda template: _draw_reference_case,
+    "generic_2barcode_4x6": lambda template: partial(_draw_reference_case, barcode=True),
+    "decopac_case_4x6": lambda template: _draw_decopac,
+    "disney_case_3x3": lambda template: _draw_disney,
+    "fancy_pallet_3x3": lambda template: _draw_fancy_pallet,
+    "compact_case_3x3": _compact_renderer,
+    "mixed_case_3x1_5": lambda template: _draw_mixed,
+    "standard_case_4x6": lambda template: _draw_standard_case,
+    "standard_case_vertical_4x6": lambda template: _draw_standard_case_vertical,
+    "bulk_further_processing_4x6": lambda template: _draw_bulk,
+}
+SUPPORTED_RENDERERS = set(_RENDERERS)
+
+
 def _renderer_for(template: Dict[str, Any]) -> Callable[[canvas.Canvas, Dict[str, Any], int, int, float, float], None]:
     key = _text(template.get("renderer_key"))
-    if key == "generic_1_4x6":
-        return _draw_reference_case
-    if key == "generic_2barcode_4x6":
-        return partial(_draw_reference_case, barcode=True)
-    if key == "decopac_case_4x6":
-        return _draw_decopac
-    if key == "disney_case_3x3":
-        return _draw_disney
-    if key == "fancy_pallet_3x3":
-        return _draw_fancy_pallet
-    if key == "compact_case_3x3":
-        options = template.get("renderer_options") if isinstance(template.get("renderer_options"), dict) else {}
-        return partial(
-            _draw_compact_case,
-            customer_default=_text(options.get("customer_default")) or _text(template.get("name")) or "CASE PACK",
-            show_invoice=bool(options.get("show_invoice")),
-            show_barcode=bool(options.get("show_barcode")),
-        )
-    if key == "mixed_case_3x1_5":
-        return _draw_mixed
-    if key == "standard_case_4x6":
-        return _draw_standard_case
-    if key == "standard_case_vertical_4x6":
-        return _draw_standard_case_vertical
-    if key == "bulk_further_processing_4x6":
-        return _draw_bulk
-    raise ValueError(f"Unsupported B2B label renderer: {key}")
+    if key not in _RENDERERS:
+        raise ValueError(f"Unsupported B2B label renderer: {key}")
+    return _RENDERERS[key](template)
 
 
 def validate_b2b_job(job: Dict[str, Any], template: Dict[str, Any]) -> List[str]:

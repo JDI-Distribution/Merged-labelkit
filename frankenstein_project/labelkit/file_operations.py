@@ -134,7 +134,7 @@ def split_michaels_output_by_shipping_pdf(
                         chunk_end = min(page_end, page_start + capacity - 1)
                         split_doc.insert_pdf(source_output, from_page=page_start, to_page=chunk_end)
                         page_start = chunk_end + 1
-                numbered = len(split_parts) > 0 or split_doc.page_count > MAX_MICHAELS_OUTPUT_PAGES
+                numbered = len(split_parts) > 0
                 if numbered:
                     save_shipping_part(numbered=True)
                 else:

@@ -19,15 +19,12 @@ from typing import Any, Dict, List, Optional
 from fastapi import Request
 
 from labelkit.analytics import AnalyticsClient, AnalyticsSettings, LOCAL_SOURCE_VALUES
-from labelkit.app_config import ConfigResolver, env_bool, is_catalyst_runtime, load_config
+from labelkit.app_config import ConfigResolver, load_config
 from labelkit.auth import (
     current_project_user,
     init_catalyst,
     permissions_for_role,
-    request_user_from_headers,
     require_permission,
-    role_from_catalyst,
-    role_from_name,
 )
 from labelkit.catalyst import datastore_unavailable, get_raw_rows, store_requires_datastore, table_named
 from labelkit.customer_workflows import load_customer_workflows
@@ -116,22 +113,10 @@ def reference_revision(rows):
     return hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def _env_bool(name: str, default: bool = False) -> bool:
-    return env_bool(name, default)
-
-
 APP_CONFIG_FILE = Path(os.getenv("LABELKIT_CONFIG_FILE", str(BASE_DIR / "labelkit_config.json")))
 
 
-def _load_labelkit_config() -> Dict[str, Any]:
-    return load_config(APP_CONFIG_FILE)
-
-
-def _is_catalyst_runtime() -> bool:
-    return is_catalyst_runtime()
-
-
-LABELKIT_CONFIG = _load_labelkit_config()
+LABELKIT_CONFIG = load_config(APP_CONFIG_FILE)
 
 
 HAS_LABELKIT_CONFIG = bool(LABELKIT_CONFIG)
@@ -140,11 +125,7 @@ HAS_LABELKIT_CONFIG = bool(LABELKIT_CONFIG)
 CONFIG = ConfigResolver(LABELKIT_CONFIG, BASE_DIR)
 
 
-def _resolve_labelkit_profile() -> tuple[str, Dict[str, Any]]:
-    return CONFIG.profile_name, CONFIG.profile
-
-
-LABELKIT_CONFIG_PROFILE, ACTIVE_LABELKIT_CONFIG = _resolve_labelkit_profile()
+LABELKIT_CONFIG_PROFILE, ACTIVE_LABELKIT_CONFIG = CONFIG.profile_name, CONFIG.profile
 
 
 ALLOW_CONFIG_ENV_OVERRIDES = bool(
@@ -382,23 +363,6 @@ def _config_role_id_map() -> Dict[str, str]:
     if not isinstance(raw, dict):
         return {}
     return {str(role_id).strip(): str(role).strip() for role_id, role in raw.items() if str(role_id).strip()}
-
-
-def _role_from_role_id(role_id: str) -> str:
-    mapped = _config_role_id_map().get(str(role_id or "").strip())
-    return _role_from_name(mapped) if mapped else ""
-
-
-def _role_from_name(role_name: str) -> str:
-    return role_from_name(role_name)
-
-
-def _role_from_catalyst(role_name: str = "", role_id: str = "") -> str:
-    return role_from_catalyst(role_name, role_id, _config_role_id_map())
-
-
-def _request_user_from_headers(request: Request) -> Dict[str, Any]:
-    return request_user_from_headers(request, AUTH_REQUIRED, _config_role_id_map())
 
 
 def _current_project_user(request: Request) -> Dict[str, Any]:

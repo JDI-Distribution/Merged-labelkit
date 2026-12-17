@@ -607,7 +607,7 @@
       if (!res.ok) throw new Error(payload.detail || 'Could not load app session.');
       Object.assign(appRuntimeConfig, payload);
       window.LabelKitPackingModel.configurePalletDefaults(payload.pallet_defaults);
-    } catch (_err) {
+    } catch  {
       Object.assign(appRuntimeConfig, {
         auth_required: true,
         auth_mode: 'embedded',
@@ -625,7 +625,7 @@
     if (appRuntimeConfig.auth_required && appRuntimeConfig.auth_mode === 'embedded') {
       try {
         await ensureCatalystBrowserSdk();
-      } catch (_err) {
+      } catch  {
         // The authenticated shell can still show a clear sign-in status if Catalyst is unavailable.
       }
     }
@@ -716,7 +716,7 @@
         window.catalyst.auth.signOut('/');
         return;
       }
-    } catch (_err) {
+    } catch  {
       // Fall back to a reload if the Catalyst SDK is unavailable.
     }
     window.location.reload();
@@ -1366,10 +1366,6 @@
     return digits || String(value || '').trim().toLowerCase();
   }
 
-  function seedKeheProductMasterFromItems(items) {
-    // KeHE is read-only for master data. Add/edit products in Packing List & Ti-Hi.
-    renderKeheProductMasterTable();
-  }
 
   function parseWeight(value) {
     const m = String(value || '').replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
@@ -1842,7 +1838,7 @@
     }));
     ensureMplPalletState(mpl);
     syncMplLineNumbers(mpl);
-    applyProductMasterToDraft(draft, false);
+    applyProductMasterToDraft(draft);
     return draft;
   }
 
@@ -1854,7 +1850,7 @@
           mplProductMasterLoadPromise = loadMplProductMasterFromBackend();
           await mplProductMasterLoadPromise;
         }
-      } catch (_err) {}
+      } catch  {}
 
       try {
         if (mplDirectoryLoadPromise) await mplDirectoryLoadPromise;
@@ -1862,7 +1858,7 @@
           mplDirectoryLoadPromise = loadMplDirectoryFromBackend();
           await mplDirectoryLoadPromise;
         }
-      } catch (_err) {}
+      } catch  {}
       return;
     }
 
@@ -1872,7 +1868,7 @@
         keheProductMasterLoadPromise = loadKeheProductMasterFromBackend();
         await keheProductMasterLoadPromise;
       }
-    } catch (_err) {}
+    } catch  {}
 
     try {
       if (keheDcDirectoryLoadPromise) await keheDcDirectoryLoadPromise;
@@ -1880,7 +1876,7 @@
         keheDcDirectoryLoadPromise = loadKeheDcDirectoryFromBackend();
         await keheDcDirectoryLoadPromise;
       }
-    } catch (_err) {}
+    } catch  {}
   }
 
   async function openManualMasterPackingList() {
@@ -1902,9 +1898,9 @@
   }
 
   function defaultMplDraftName(draft) {
+    if (draft?._saved_draft_name) return String(draft._saved_draft_name).trim();
     if (draft?._default_draft_name) return String(draft._default_draft_name);
     const mpl = draft?.packing_lists?.[0] || {};
-    if (draft?._saved_draft_name) return String(draft._saved_draft_name).trim();
     const now = new Date();
     const date = now.toISOString().slice(0, 10);
     const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(value => String(value).padStart(2, '0')).join('');
@@ -2129,7 +2125,7 @@
       activeKeheDocumentType = 'masterPackingList';
       activeKeheDocumentDraft = draft;
       activeKeheDocumentDraft.product_master = getActiveAllProductMasterRows();
-      applyProductMasterToDraft(activeKeheDocumentDraft, false);
+      applyProductMasterToDraft(activeKeheDocumentDraft);
       keheLastMplDraft = draft;
       keheMplPalletizationSource = draft.packing_lists?.[0]?.palletization_source || 'Saved';
       if (selectedKit === 'operations' && typeof adoptSavedMplIntoOperations === 'function') {
@@ -2304,7 +2300,7 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || 'Could not preview Excel import.');
       activeExcelImportPreview = { target, ...data };
-      await navigateToRoute(`mpl/import/${target}`);
+      await navigateToRoute(`${getCurrentPage()}/import/${target}`);
       setStatus(`${target === 'dc-directory' ? 'Address' : 'Product Master'} import preview ready. Confirm to save changes.`, 'info');
     } catch (err) {
       setStatus('Error: ' + (err.message || 'Could not preview Excel import.'), 'error');
@@ -2658,7 +2654,7 @@
     if (mpl.manual_mpl && !normalizePalletId(item.location_on_pallet)) {
       item.location_on_pallet = (mpl._pallet_ids && mpl._pallet_ids[0]) || '1';
     }
-    applyProductMasterToDraft(activeKeheDocumentDraft, false);
+    applyProductMasterToDraft(activeKeheDocumentDraft);
     setMplManualSource(
       mpl,
       isStandaloneMplReferenceMode()
@@ -2678,7 +2674,7 @@
 
 
 
-  function applyProductMasterToDraft(draft, preserveManualWeights = true) {
+  function applyProductMasterToDraft(draft) {
     if (!draft) return;
     draft.product_master = draft.reviewed_product_master || getActiveAllProductMasterRows();
     if (!Array.isArray(draft.packing_lists)) return;
@@ -3042,6 +3038,7 @@
     if (!btn) return;
     btn.disabled = !isReady;
     btn.classList.toggle('disabled', !isReady);
+    if (selectedKit === 'kehe' && isReady) renderKeheUnifiedReport(keheCurrentExtractedSource);
   }
 
   function resetKehePreviewUrls() {
@@ -3104,13 +3101,12 @@
       let payload;
       try {
         payload = await fetchKeheDraft('/prepare/kehe/master-packing-list');
-      } catch (mplErr) {
+      } catch  {
         payload = await fetchKeheDraft('/prepare/kehe/pallet-label');
       }
       if (requestId !== keheExtractionRequestId) return;
       keheCurrentExtractedSource = payload;
-      const seeded = normalizeKeheExtractedSource(payload);
-      seedKeheProductMasterFromItems(seeded.items || []);
+      renderKeheProductMasterTable();
       renderKeheUnifiedReport(payload);
       if (selectedKit === 'kehe') setStatus('KeHE XML data loaded. Generate any output when ready.', 'info');
     } catch (err) {
@@ -3578,7 +3574,7 @@
         const preview = await window.LabelKitAPI.blob(`/results/${encodeURIComponent(resultId)}/preview`, {}, 0);
         if (currentResultId !== resultId || selectedKit !== 'michaels') return;
         blobUrl = window.LabelKitPreview.create(preview);
-      } catch (error) {
+      } catch  {
         if (currentResultId === resultId) setStatus('Files are ready, but the preview could not be loaded. Download the ZIP or try the preview again.', 'error');
         return;
       } finally {
@@ -3609,7 +3605,7 @@
           printFrame.contentWindow?.focus();
           printFrame.contentWindow?.addEventListener('afterprint', cleanup, { once: true });
           printFrame.contentWindow?.print();
-        } catch (_err) {
+        } catch  {
           window.open(blobUrl, '_blank', 'noopener');
         }
         window.setTimeout(cleanup, 60000);
@@ -3770,7 +3766,7 @@
           try {
             const report = await loadReport(currentResultId);
             renderReport(report);
-          } catch (reportErr) {
+          } catch  {
             setExportReady(false);
           }
         }
@@ -3789,7 +3785,7 @@
           onPreview: async () => {
             try {
               await openPreview();
-            } catch (previewErr) {
+            } catch  {
               showPreviewFallback('Preview could not be rendered here. Download the file to open it directly.');
               generationStatus('Files are ready, but the in-app preview could not be rendered.', 'error');
             }
@@ -3803,7 +3799,7 @@
         try {
           await openPreview();
           generationStatus('Preview opened and report updated below the button.', 'success');
-        } catch (previewErr) {
+        } catch  {
           showPreviewFallback('Preview could not be rendered in this browser session. Use Download PDF to open the file directly.');
           generationStatus('PDF generated and the report is ready, but the in-app preview could not be rendered here.', 'error');
         }

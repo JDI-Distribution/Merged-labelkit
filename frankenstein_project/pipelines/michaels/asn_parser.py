@@ -203,24 +203,24 @@ def _parse_shipment_group(
 def parse_asn(xml_path: str, retain_duplicates: bool = False) -> Tuple[List[Order], List[Pack]]:
     root = ET.parse(xml_path).getroot()
 
-    parent_map: Dict[ET.Element, List[Tuple[int, ET.Element]]] = {}
+    parent_map: Dict[ET.Element, List[ET.Element]] = {}
     for elem in root.iter():
         children = list(elem)
-        for idx, child in enumerate(children):
+        for child in children:
             tag    = child.tag
             seg_id = child.attrib.get("ID", "")
             if (tag == "SegmentRef" and seg_id == "BSN") or tag == "HL-LOOP":
-                parent_map.setdefault(elem, []).append((idx, child))
+                parent_map.setdefault(elem, []).append(child)
 
     all_orders: List[Order] = []
     all_packs:  List[Pack]  = []
 
-    for parent, items in parent_map.items():
+    for items in parent_map.values():
         groups: List[Tuple[ET.Element, List[ET.Element]]] = []
         current_bsn: Optional[ET.Element] = None
         current_hls: List[ET.Element]     = []
 
-        for _idx, child in items:
+        for child in items:
             if child.tag == "SegmentRef" and child.attrib.get("ID") == "BSN":
                 if current_bsn is not None:
                     groups.append((current_bsn, current_hls))

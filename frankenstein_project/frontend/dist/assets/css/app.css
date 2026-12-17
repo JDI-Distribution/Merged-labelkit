@@ -176,7 +176,7 @@
     }.saved-mpl-table {
       min-width: 1180px;
       table-layout: fixed;
-    }.saved-mpl-table th:nth-child(1) { width: 18%; }.saved-mpl-table th:nth-child(2) { width: 10%; }.saved-mpl-table th:nth-child(3) { width: 18%; }.saved-mpl-table th:nth-child(4) { width: 7%; }.saved-mpl-table th:nth-child(5) { width: 7%; }.saved-mpl-table th:nth-child(6) { width: 14%; }.saved-mpl-table th:nth-child(7) { width: 16%; }.saved-mpl-table th:nth-child(8) { width: 5%; }.saved-mpl-table th:nth-child(9) { width: 5%; }.saved-mpl-table td {
+    }.saved-mpl-table th:nth-child(1) { width: 18%; }.saved-mpl-table th:nth-child(2) { width: 10%; }.saved-mpl-table th:nth-child(3) { width: 18%; }.saved-mpl-table th:nth-child(4) { width: 7%; }.saved-mpl-table th:nth-child(5) { width: 7%; }.saved-mpl-table th:nth-child(6) { width: 14%; }.saved-mpl-table td {
       padding: 8px 9px;
       vertical-align: middle;
     }.saved-mpl-table .btn-table-preview,
@@ -208,74 +208,13 @@
       background: transparent;
       overflow: hidden;
     }.decopac-table-wrap,
-.decopac-summary-wrap,
-.dutch-bros-table-wrap { overflow-x: auto; }/* Dutch Bros: modern delivery summary with separate pallet cards. */
+.decopac-summary-wrap{ overflow-x: auto; }/* Dutch Bros: modern delivery summary with separate pallet cards. */
     .mpl-template-dutch_bros:not(.mpl-breakdown-layout) {
       min-height: 1120px;
       gap: 14px;
       border-top: 14px solid var(--mpl-primary);
       border-left: 14px solid var(--mpl-accent);
-    }.dutch-bros-header {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 300px;
-      gap: 24px;
-      align-items: center;
-      padding-bottom: 12px;
-      border-bottom: 3px solid var(--mpl-accent);
-    }.dutch-bros-header > .mpl-brand-logo-wrap { justify-self: end; width: 290px; height: 105px; }.dutch-bros-title-block { display: grid; gap: 4px; align-content: center; }.dutch-bros-kicker {
-      color: var(--mpl-accent);
-      font-size: 11px;
-      font-weight: 950;
-      letter-spacing: 1.4px;
-      text-transform: uppercase;
-    }.dutch-bros-title {
-      min-height: 40px;
-      color: var(--mpl-primary) !important;
-      font-size: 28px;
-      font-weight: 950 !important;
-      text-align: left !important;
-      text-transform: uppercase;
-    }.dutch-bros-order-number {
-      width: min(360px, 100%);
-      display: grid;
-      grid-template-columns: auto 1fr;
-      align-items: center;
-      gap: 8px;
-      color: #475569;
-      font-size: 10px;
-      font-weight: 950;
-    }.dutch-bros-order-number input { min-height: 26px; border-bottom: 1px solid #94a3b8; text-align: left; }.dutch-bros-detail-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 14px; }.dutch-bros-detail-grid section {
-      border: 1px solid color-mix(in srgb, var(--mpl-primary) 38%, #cbd5e1);
-      border-radius: 10px;
-      background: var(--mpl-pale);
-      padding: 12px;
-    }.dutch-bros-detail-grid h3 {
-      margin: 0 0 9px;
-      color: var(--mpl-primary);
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: .65px;
-    }.dutch-bros-detail-grid h3.dutch-bros-subhead { margin-top: 10px; }.dutch-bros-detail-grid textarea {
-      min-height: 65px;
-      border: 1px solid color-mix(in srgb, var(--mpl-primary) 24%, #cbd5e1);
-      border-radius: 7px;
-      background: #fff;
-      padding: 7px;
-      text-align: left;
-      font-size: 9px;
-    }.dutch-bros-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }.dutch-bros-fields label { display: grid; gap: 3px; }.dutch-bros-fields label span { color: #64748b; font-size: 8px; font-weight: 900; text-transform: uppercase; }.dutch-bros-fields input { min-height: 30px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; padding: 4px 6px; text-align: left; font-size: 9px; }.dutch-bros-pallet-stack { display: grid; gap: 12px; }.dutch-bros-pallet { border: 1px solid color-mix(in srgb, var(--mpl-primary) 55%, #94a3b8); border-radius: 10px; overflow: hidden; }.dutch-bros-pallet > header {
-      min-height: 54px;
-      background: var(--mpl-primary);
-      color: var(--mpl-on-primary);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 8px 12px;
-    }.dutch-bros-pallet > header > div:first-child { display: flex; align-items: baseline; gap: 9px; text-transform: uppercase; }.dutch-bros-pallet > header span { font-size: 9px; font-weight: 800; letter-spacing: .7px; }.dutch-bros-pallet > header strong { color: var(--mpl-accent); font-size: 25px; }.dutch-bros-pallet-meta { display: flex; align-items: center; gap: 7px; }.dutch-bros-pallet-meta label { display: flex; align-items: center; gap: 6px; font-size: 8px; font-weight: 900; text-transform: uppercase; }.dutch-bros-pallet-meta input { width: 110px; min-height: 28px; border-radius: 5px; background: #fff; color: #111827; }.dutch-bros-pallet-meta .btn-secondary { padding: 5px 8px; font-size: 8px; }.dutch-bros-pallet table { width: 100%; min-width: 820px; border-collapse: collapse; table-layout: fixed; }.dutch-bros-pallet th { height: 29px; background: var(--mpl-soft); color: var(--mpl-primary); font-size: 8px; text-transform: uppercase; }.dutch-bros-pallet th:nth-child(1) { width: 16%; }.dutch-bros-pallet th:nth-child(2) { width: 36%; }.dutch-bros-pallet th:nth-child(3) { width: 12%; }.dutch-bros-pallet th:nth-child(4),
-.dutch-bros-pallet th:nth-child(5),
-.dutch-bros-pallet th:nth-child(6) { width: 10%; }.dutch-bros-pallet th:nth-child(7) { width: 6%; }.dutch-bros-pallet td { border-top: 1px solid #d7dee8; padding: 4px; background: #fff; }.dutch-bros-pallet tbody tr:nth-child(even) td { background: var(--mpl-pale); }.dutch-bros-pallet td input,
-.dutch-bros-pallet td textarea { min-height: 40px; padding: 4px; font-size: 9px; }.dutch-bros-product { display: grid; grid-template-columns: 42% 58%; align-items: stretch; gap: 3px; }.dutch-bros-product .mpl-product-picker label { display: none; }.dutch-bros-product select { height: 40px; font-size: 8px; padding: 3px; }.dutch-bros-product textarea { min-height: 40px; resize: vertical; text-align: left; }.mpl-address-box {
+    }.mpl-address-box {
       background: #fbf4d8;
       border: 1px solid #777;
       min-height: 104px;
@@ -288,34 +227,6 @@
       place-items: center;
       font-size: 9px;
       font-weight: 900;
-    }.manual-mpl-tools {
-      width: min(100%, 1220px);
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      padding: 10px;
-      display: grid;
-      gap: 8px;
-      margin-bottom: 10px;
-    }.manual-mpl-title {
-      font-size: 10.5px;
-      font-weight: 900;
-      color: #111827;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }.manual-mpl-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 8px;
-    }.manual-mpl-warning {
-      margin-top: 10px;
-      border: 1px solid #fecaca;
-      background: #fef2f2;
-      color: #b91c1c;
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 11.5px;
-      font-weight: 800;
-      line-height: 1.35;
     }.manual-mpl-field,
 .mpl-product-picker {
       display: grid;
@@ -334,20 +245,14 @@
       white-space: nowrap;
     }/* ── Preview Panel ── */
 
-
     @media (max-width: 1100px) {
       .mpl-template-picker,
       .mpl-template-picker.locked,
       .mpl-brand-picker { grid-template-columns: 1fr; }
-      .decopac-document-header,
-      .dutch-bros-header,
-      .dutch-bros-detail-grid { grid-template-columns: 1fr; }
-      .decopac-document-header > .mpl-brand-logo-wrap,
-      .dutch-bros-header > .mpl-brand-logo-wrap { justify-self: start; }
+      .decopac-document-header{ grid-template-columns: 1fr; }
+      .decopac-document-header > .mpl-brand-logo-wrap{ justify-self: start; }
     }
-    @media (max-width: 700px) {.dutch-bros-fields { grid-template-columns: 1fr; }
-    }/* B2B label creator */
-
+    /* B2B label creator */
 
     .b2b-creator-layout {
       display: grid;
@@ -371,34 +276,6 @@
       font-weight: 850;
       letter-spacing: 0.35px;
       text-transform: uppercase;
-    }.b2b-inline-preview {
-      position: relative;
-      min-height: 470px;
-      overflow: hidden;
-      border: 1px solid #d6e0e8;
-      border-radius: 11px;
-      background: #edf1f4;
-    }.b2b-inline-preview iframe {
-      display: none;
-      width: 100%;
-      min-height: 470px;
-      border: 0;
-      background: #ffffff;
-    }.b2b-inline-preview.has-preview iframe {
-      display: block;
-    }.b2b-inline-preview.has-preview .b2b-preview-placeholder {
-      display: none;
-    }.b2b-preview-placeholder {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #718291;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 35px;
-      text-align: center;
     }
 
     @media (max-width: 1120px) {.b2b-creator-layout {

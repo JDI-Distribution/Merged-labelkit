@@ -226,7 +226,7 @@ test('quality filtering uses the supplied snapshot without recalculating the cat
 });
 
 test('an already cancelled request never starts fetching', async () => {
-  const ctx = load(['modules/api-client.js']);
+  const ctx = load(['modules/browser-services.js']);
   let calls = 0;
   ctx.fetch = async () => { calls += 1; return { ok: true }; };
   const controller = new AbortController(); controller.abort();
@@ -235,7 +235,7 @@ test('an already cancelled request never starts fetching', async () => {
 });
 
 test('cancellation during a request is reported as cancellation', async () => {
-  const ctx = load(['modules/api-client.js']);
+  const ctx = load(['modules/browser-services.js']);
   ctx.fetch = (_, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
   const controller = new AbortController();
   const pending = ctx.LabelKitAPI.request('/cancelled', { signal: controller.signal });
@@ -244,7 +244,7 @@ test('cancellation during a request is reported as cancellation', async () => {
 });
 
 test('JSON and PDF requests retain the same HTTP error details', async () => {
-  const ctx = load(['modules/api-client.js']);
+  const ctx = load(['modules/browser-services.js']);
   ctx.fetch = async () => ({ ok: false, status: 409, json: async () => ({ detail: 'Newer revision exists' }) });
   for (const kind of ['json', 'blob', 'response']) {
     await assert.rejects(ctx.LabelKitAPI[kind]('/conflict'), error =>
@@ -253,7 +253,7 @@ test('JSON and PDF requests retain the same HTTP error details', async () => {
 });
 
 test('shared HTTP handling preserves JSON and PDF bodies and real timeouts', async () => {
-  const ctx = load(['modules/api-client.js']);
+  const ctx = load(['modules/browser-services.js']);
   const payload = { rows: [{ sku: 'A' }] }, pdf = new Blob(['%PDF-test']);
   const response = { ok: true, headers: new Map([['X-Result-Id', 'job']]), json: async () => payload, blob: async () => pdf };
   ctx.fetch = async () => response;
@@ -367,4 +367,47 @@ test('document pipeline rejects another order at the same revision and supports 
     assert.equal(snapshot.jobs[0].run.po_number,'PO-A');order={...order,id:'ORDER-B'};return {blob:'obsolete'};
   }}),/Document changed/);
   assert.equal(publications,0);
+});
+
+test('custom packing-list names survive cached defaults and editor rerenders', () => {
+  const app = fs.readFileSync(path.join(__dirname, '../frontend/dist/assets/js/app.js'), 'utf8');
+  const source = app.slice(app.indexOf('  function defaultMplDraftName('), app.indexOf('  function currentMplDraftName('));
+  const ctx = vm.createContext({});
+  vm.runInContext(source, ctx);
+  assert.equal(ctx.defaultMplDraftName({_default_draft_name:'Generated name', _saved_draft_name:'  QA custom name  '}), 'QA custom name');
+  assert.equal(ctx.defaultMplDraftName({_default_draft_name:'Generated name'}), 'Generated name');
+  const draft = {manual_mpl:true, packing_lists:[{order_no:'QA-70801'}]};
+  const generated = ctx.defaultMplDraftName(draft);
+  assert.match(generated, /SO QA-70801/);
+  assert.equal(ctx.defaultMplDraftName(draft), generated);
+});
+
+test('shared-table imports stay in their current workflow and reach confirmation', async () => {
+  const app = fs.readFileSync(path.join(__dirname, '../frontend/dist/assets/js/app.js'), 'utf8');
+  const source = app.slice(app.indexOf('  async function handleExcelImportFile('), app.indexOf('  function renderExcelImportPreview('));
+  const routes = []; let page = 'home';
+  const ctx = vm.createContext({FormData, hasPermission:()=>true, setStatus:()=>{}, activeExcelImportPreview:null,
+    fetch:async()=>({ok:true,json:async()=>({rows:[]})}), getCurrentPage:()=>page, navigateToRoute:async route=>routes.push(route)});
+  vm.runInContext(source, ctx);
+  const input = {files:[new File(['QA'], 'QA.csv', {type:'text/csv'})], value:'QA.csv'};
+  await ctx.handleExcelImportFile('product-master', input);
+  assert.equal(routes[0], 'home/import/product-master');
+  assert.equal(input.value, '');
+  page = 'michaels'; await ctx.handleExcelImportFile('dc-directory', input);
+  assert.equal(routes[1], 'michaels/import/dc-directory');
+});
+
+test('directory label shortcut initializes manual mode without resetting an existing label session', async () => {
+  const ctx = load(['reference-data.js']); let resets = 0; const routes = [], pallets = [];
+  Object.assign(ctx, {mplDirectoryRows:[{storefront:'Standard B2B'},{storefront:'KeHE'}],selectedKit:'operations',
+    orderDocumentsState:{customMode:''},normalizeStorefront:value=>value,isKeheStorefront:value=>value==='KeHE',
+    closeMplDirectoryEditor:()=>{},closeMplDirectoryModal:()=>{},getCurrentPage:()=> 'operations',
+    navigateToRoute:async route=>routes.push(route),renderOperationsWorkspace:()=>{},
+    openOperationsCustomLabels:()=>{resets++;ctx.orderDocumentsState.customMode='labels';},
+    openManualMplDcPalletLabel:index=>pallets.push(index)});
+  await ctx.useMplDirectoryForB2B(0);
+  assert.equal(resets,1);assert.equal(ctx.b2bSelectedDirectoryIndex,0);assert.equal(ctx.b2bSelectedCustomer,'Standard B2B');
+  assert.equal(routes.at(-1),'operations/labels');
+  await ctx.useMplDirectoryForB2B(0);assert.equal(resets,1);
+  await ctx.useMplDirectoryForB2B(1);assert.deepEqual(pallets,[1]);
 });

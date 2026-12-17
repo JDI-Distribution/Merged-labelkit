@@ -300,7 +300,7 @@
         if (job.order_only_product_index >= 0) b2bOrderFallbackProducts[job.order_only_product_index] = { ...replacement };
       }
     }
-    applyProductMasterToDraft(orderDocumentsState.mplDraft, true);
+    applyProductMasterToDraft(orderDocumentsState.mplDraft);
     syncReviewedOrderItems();
     invalidateReviewedOrder();
   }
