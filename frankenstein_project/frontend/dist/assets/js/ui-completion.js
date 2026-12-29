@@ -27,7 +27,7 @@
   new MutationObserver(()=>{
     if (document.body.dataset.module !== 'michaels') return;
     const parts = [...summary.querySelectorAll('.match-pill')].map(pill=>[pill.querySelector('strong')?.textContent,pill.querySelector('span')?.textContent].filter(Boolean).join(': '));
-    document.getElementById('michaels-visible-report-summary').textContent = parts.length && !parts[0].includes('Waiting for run') ? parts.join(' · ') : 'Matched orders and missing XML or shipping labels appear in the matching report after processing.';
+    document.getElementById('michaels-visible-report-summary').textContent = parts.length && !parts[0].includes('Waiting for run') ? parts.join(' · ') : 'Add files as they arrive.';
   }).observe(summary,{childList:true,subtree:true});
   window.openQuickDocument = async (button,mode) => {
     button.disabled=true;

@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 async function enterMichaels(page) {
   await page.goto('/#michaels');
-  await page.locator('#michaels-batch-fresh').click();
+  await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection',/ready|failed/);
 }
 
 async function postJob(page, handler) {
@@ -275,7 +275,7 @@ test('failed initial connection does not claim a batch was discarded and can ret
   await page.locator('#michaels-weekly-total').fill('123');
   await expect(page.locator('#btn-generate')).toBeDisabled();
   await page.locator('#michaels-new-batch').click();
-  await page.locator('#michaels-batch-fresh').click();
+  await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection',/ready|failed/);
   await expect(page.locator('#michaels-weekly-status')).toBeHidden();
   await expect(page.locator('#michaels-weekly-total')).toHaveValue('123');
 });
@@ -316,7 +316,7 @@ test('XML needed compares the editable batch total with unique XML orders',async
 });
 
 
-test('XML and PDF inputs share a desktop row with the batch total visible below',async({page},info)=>{
+test('XML and PDF inputs share a desktop row with the batch total visible above',async({page},info)=>{
   await page.setViewportSize({width:1366,height:900});
   await enterMichaels(page);
   await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
@@ -325,7 +325,7 @@ test('XML and PDF inputs share a desktop row with the batch total visible below'
   expect(Math.abs(xml.y-pdf.y)).toBeLessThan(2);
   expect(pdf.x).toBeGreaterThan(xml.x);
   const total=await page.locator('#michaels-weekly-total').boundingBox();
-  expect(total.y+total.height).toBeLessThan(900);
+  expect(total.y+total.height).toBeLessThan(Math.min(xml.y,900));
   await page.screenshot({path:info.outputPath('side-by-side-inputs-desktop.png')});
   await page.setViewportSize({width:390,height:844});
   expect(await page.locator('.upload-grid').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);

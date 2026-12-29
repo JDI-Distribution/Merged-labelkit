@@ -6,9 +6,6 @@ test('saved batch survives reload until the user acknowledges clearing it',async
   for(const batch of oldChoices.batches)await request.post('/michaels/temporary/'+batch.visit_id+'/close',{form:{confirmed:'true'}});
   const xml='<ASN><SegmentRef ID="BSN"><Element Pos="02" Value="TEST"/></SegmentRef><HL-LOOP><SegmentRef ID="HL"><Element Pos="03" Value="O"/></SegmentRef><SegmentRef ID="PRF"><Element Pos="01" Value="40000001"/></SegmentRef></HL-LOOP><HL-LOOP><SegmentRef ID="HL"><Element Pos="03" Value="P"/></SegmentRef><SegmentRef ID="MAN"><Element Pos="02" Value="000000000000000001"/></SegmentRef><SegmentRef ID="REF"><Element Pos="02" Value="1Z999AA10123456781"/></SegmentRef></HL-LOOP></ASN>';
   await page.goto('/#michaels');
-  await expect(page.getByRole('dialog',{name:'Start a new batch'})).toBeVisible();
-  await expect(page.locator('#michaels-batch-continue')).toBeHidden();
-  await page.locator('#michaels-batch-fresh').click();
   await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
   await page.locator('#michaels-weekly-total').fill('100');
   await page.locator('#xml-input').setInputFiles({name:'temporary.xml',mimeType:'application/xml',buffer:Buffer.from(xml)});
@@ -16,17 +13,17 @@ test('saved batch survives reload until the user acknowledges clearing it',async
   await expect(page.locator('#generation-progress-title')).toHaveText('Waiting for matches');
   const current=(await (await request.get('/michaels/temporary')).json()).batches[0].visit_id;
   await page.reload();
-  await expect(page.getByRole('dialog',{name:'Continue or start fresh?'})).toBeVisible();
-  await expect(page.locator('#michaels-batch-clear-warning')).toContainText('permanently');
-  await expect(page.locator('#michaels-batch-fresh')).toBeDisabled();
-  await page.locator('#michaels-batch-continue').click();
   await expect(page.locator('#michaels-weekly-total')).toHaveValue('100');
   await expect(page.locator('#match-table-body')).toContainText('Shipping label needed');
   expect((await (await request.get('/michaels/temporary')).json()).batches).toHaveLength(1);
   await page.locator('[data-workspace="home"]').click();
   expect((await request.get('/michaels/temporary/'+current)).status()).toBe(200);
   await page.locator('.michaels-choice').click();
-  await expect(page.getByRole('dialog',{name:'Continue or start fresh?'})).toBeVisible();
+  await expect(page.locator('#michaels-weekly-total')).toHaveValue('100');
+  await expect(page.locator('#michaels-batch-choice')).toBeHidden();
+  await page.locator('#michaels-new-batch').click();
+  await expect(page.locator('#michaels-batch-clear-warning')).toContainText('permanently');
+  await expect(page.locator('#michaels-batch-fresh')).toBeDisabled();
   await page.screenshot({path:info.outputPath('batch-choice-desktop.png')});
   await page.setViewportSize({width:390,height:844});
   await page.screenshot({path:info.outputPath('batch-choice-mobile.png')});
@@ -48,13 +45,13 @@ test('local page with older backend automatically opens the current preview', as
   await page.route('**/openapi.json',route=>route.fulfill({json:{paths:{}}}));
   await page.goto('/#michaels');
   await expect(page).toHaveURL(target.origin+'/#michaels');
-  await expect(page.getByRole('dialog',{name:/Start a new batch|Continue or start fresh/})).toBeVisible();
+  await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
 });
 
 test('local preview marker cannot redirect to an external website', async({page,baseURL})=>{
   await page.route('**/assets/local-preview.json',route=>route.fulfill({json:{origin:'http://elsewhere.example',app_id:'merged-labelkit',capability:'michaels-temporary'}}));
   await page.goto('/#michaels');
-  await expect(page.getByRole('dialog',{name:/Start a new batch|Continue or start fresh/})).toBeVisible();
+  await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
   await expect(page).toHaveURL(new URL('/#michaels',baseURL).href);
 });
 
@@ -74,6 +71,8 @@ test('download warning and acknowledgement precede any destructive clear',async(
     ? {total:750,completed:100,has_xml:true,has_pdf:true,run:null,saved_result_id:'existing-output'}
     : {total:null,completed:0,has_xml:false,has_pdf:false,run:null,saved_result_id:null}}));
   await page.goto('/#michaels');
+  await expect(page.locator('#michaels-weekly-total')).toHaveValue('750');
+  await page.locator('#michaels-new-batch').click();
   const popup=page.getByRole('dialog',{name:'Continue or start fresh?'});
   await expect(popup).toBeVisible();
   await expect(page.locator('#michaels-batch-choice-summary')).toContainText('100 of 750');
@@ -81,7 +80,8 @@ test('download warning and acknowledgement precede any destructive clear',async(
   await expect(page.locator('#michaels-batch-fresh')).toBeDisabled();
   await page.locator('#michaels-batch-choice-cancel').click();
   expect(cleared).toBe(0);expect(started).toBe(0);
-  await page.locator('.michaels-choice').click();
+  await expect(popup).toBeHidden();
+  await page.locator('#michaels-new-batch').click();
   await expect(popup).toBeVisible();
   await page.locator('#michaels-batch-continue').click();
   await expect(page.locator('#michaels-weekly-total')).toHaveValue('750');

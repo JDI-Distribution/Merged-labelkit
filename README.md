@@ -1,24 +1,27 @@
 # LabelKit
 
-## Local cleanup handover — 2026-12-16
+## Local preview
 
-The consolidated [cleanup report](docs/CLEANUP_REPORT.md) records changes, exact
-file/function removals, measurements, retained compatibility code and verification.
-The prepared local preview is **http://127.0.0.1:9005/#home**. WorkDrive runs in
-simulation mode there; catalog/draft changes stay inside its disposable container.
-See the release tags for source versions and the Development health endpoint for the active build.
+Open [LabelKit](http://127.0.0.1:9005/#home) on this workstation.
+The local Docker container `labelkit-lean-local` runs `merged-labelkit:2026.12.29-local.1`
+with the frontend packaged in the image. Restart it with `docker start labelkit-lean-local`.
+Check the running build at [Health](http://127.0.0.1:9005/health).
 
-`frontend/dist` is the canonical, checked-in static frontend, not disposable build
-output. From `frankenstein_project`, run `npm ci` and `npm run build` to validate
-its asset links, JavaScript syntax and unique HTML IDs. Docker packages those exact
-files; there is no missing frontend source tree or separate compilation step.
+This preview simulates WorkDrive. Its catalogs, drafts and test files live under
+`/tmp/labelkit-qa` inside the container. Copy that directory before replacing the
+container if you need to retain changes. The preview uses an uncommitted local build.
+Build a separate dated release from the committed source before deploying.
+
+The [cleanup report](docs/CLEANUP_REPORT.md) records the earlier consolidation.
+`frontend/dist` is the checked-in frontend. From `frankenstein_project`, run
+`npm ci` and `npm run build` to validate asset links, JavaScript syntax and unique HTML IDs.
 Shared shell CSS lives in `assets/css/shell.css`; shared browser API, permissions
 and preview-URL utilities live in `assets/js/modules/browser-services.js`.
 
-For repeatable isolated order fixtures, run from `frankenstein_project`:
+For a separate session with synthetic orders, run from `frankenstein_project`:
 
 ```powershell
-..\.venv\Scripts\python.exe tests/local_order_fixtures.py "$env:TEMP\labelkit-qa-fresh" --serve --port 9005
+..\.venv\Scripts\python.exe tests/local_order_fixtures.py "$env:TEMP\labelkit-qa-fresh" --serve --port 9006
 ```
 
 Use a new empty directory and a free port. The helper refuses existing data.
@@ -34,10 +37,9 @@ current setup and cleanup status. The obsolete mockups and caches have been remo
 
 LabelKit is JDI Distribution's internal document-production application for sales orders, packing lists, Ti-Hi plans, pallet labels, customer case-pack labels, Michaels DTS output, and KeHE ASN output.
 
-Michaels uses a temporary batch for each visit. It reuses accepted files and OCR,
-continues unique packing-list numbers, and shows partial output plus missing-file
-warnings in one searchable, sortable table. Each Michaels visit asks whether to
-continue the existing batch or explicitly clear it and start fresh.
+Michaels reuses accepted files, OCR results and packing-list numbers across visits.
+The batch panel above the uploads shows progress and missing files. Use the
+searchable matching report to identify which orders need attention.
 No permanent Michaels order history is retained. Temporary cloud checkpoints
 follow the visit and inactivity cleanup policy described below.
 
@@ -106,8 +108,8 @@ remains in place.
 
 Valid matches are downloadable even while other shipping pages remain pending.
 Add missing XML/PDF files and continue. **XML needed** is
-`max(0, batch total - unique XML orders received)`:750 expected and738 received
-shows12. Duplicate XML records do not inflate the count. Unresolved uploaded
+`max(0, batch total - unique XML orders received)`. With 750 expected and 738 received,
+the report shows 12 missing. Duplicate XML records do not inflate the count. Unresolved uploaded
 shipping labels retain their identifiers as **XML match needed** warnings in the
 same table; they are not added again to the count shortfall.
 
@@ -117,9 +119,10 @@ Excel export follows the filtered/sorted view. Filters survive live updates but
 reset when reopening Michaels. Progress, page counts, elapsed time, download and
 preview actions appear inline, without a progress popup.
 
-Every time Michaels opens, a centered popup offers **Continue existing batch**
-or **Clear and start fresh**. Continue preserves uploaded files, completed orders,
-and original numbering, including after navigation or reload. Tabs signed in to
+Michaels opens an empty batch automatically when none exists. A single active
+batch resumes after navigation or reload. If several batches are available,
+choose which one to continue. Select **Start new batch** to review the existing
+output before clearing saved work. Tabs signed in to
 the same account use the existing batch. New batch creation is serialized across
 instances so two tabs cannot accidentally start separate batches at once.
 
@@ -128,7 +131,7 @@ progress and outputs will be permanently removed. The popup provides a download
 link when output exists and explains that numbering restarts at 1 and other tabs
 using the cleared batch will stop. The API rejects a fresh start while an active
 batch remains and rejects clearing without explicit confirmation. Cancelling
-preserves the existing batch. Document processing remains inline, not in a modal.
+preserves the existing batch.
 
 Batch control uses ordinary HTTP requests. The page refreshes progress and keeps
 the selected batch active while open. A transient network problem does not
@@ -478,6 +481,15 @@ not uploaded to WorkDrive. Temporary pending files and receipts use
 The Catalyst profile uses `workdrive_mode: live` and the server-side
 `labelkitworkdrive` connection. Never put tokens in the configuration file.
 
+### WorkDrive save feedback
+
+After a successful save, use the confirmation link to open the file or choose
+**Dismiss**. **Already saved** means the existing file was verified. Bulk saves
+still allow review. If a file fails, retrying within that review skips verified
+files. For duplicate order files, choose **Overwrite**, **Keep both** or **Skip**.
+Moving a saved packing list still requires confirmation before removing its
+app entry and editable history.
+
 For an isolated demo that copies the local catalogs and keeps draft/test files
 separate, run from the repository root:
 
@@ -559,7 +571,7 @@ docker build --pull --platform linux/amd64 `
 Run the exact image locally:
 
 ```powershell
-docker run --rm -p 9000:9000 --name merged-labelkit-local "merged-labelkit:$release"
+docker run --rm -p 127.0.0.1:9000:9000 --name merged-labelkit-local "merged-labelkit:$release"
 ```
 
 In another terminal, run `Invoke-RestMethod http://127.0.0.1:9000/health`. The reported `version` and `git_sha` must match the intended release.

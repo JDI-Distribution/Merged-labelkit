@@ -4,7 +4,6 @@
   let endpoint = null, opening = false, visible = false, epoch = 0, phase = 'starting';
   let state = null, available = false, loading = null, lastRefresh = 0, receipt = '';
   const choice = el('michaels-batch-choice');
-  const choiceParent = choice.parentElement;
   let choiceBatches = [], choiceBusy = false;
   const total = () => Number(el('michaels-weekly-total').value);
 
@@ -118,6 +117,8 @@
   function drawChoice() {
     const saved = choiceBatches.find(batch => batch.visit_id === el('michaels-batch-select').value) || choiceBatches[0];
     const existing = !!saved;
+    el('michaels-batch-clear-warning').querySelector('strong').textContent = choiceBatches.length > 1
+      ? 'Clearing permanently removes all '+choiceBatches.length+' batches.' : 'Clearing permanently removes the previous batch.';
     el('michaels-batch-choice-summary').textContent = saved
       ? `${Number(saved.completed || 0).toLocaleString()}${saved.total ? ' of '+Number(saved.total).toLocaleString() : ''} orders completed · saved files and numbering will be reused`
       : 'No existing batch. Start a new batch and enter your total orders.';
@@ -132,7 +133,7 @@
     if (saved?.saved_result_id) download.href = '/results/'+encodeURIComponent(saved.saved_result_id)+'/file';
   }
 
-  async function openChoice() {
+  async function openChoice(reset = false) {
     if (choiceBusy || choice.open) return;
     const generation = epoch;
     try {
@@ -149,13 +150,12 @@
       select.hidden = el('michaels-batch-select-label').hidden = choiceBatches.length < 2;
       el('michaels-batch-clear-confirm').checked = false;
       el('michaels-batch-choice-error').hidden = true;
-      phase = 'choosing'; draw(); drawChoice();
-      const empty = !choiceBatches.length;
-      choice.classList.toggle('batch-setup-inline', empty);
-      el('michaels-batch-continue').hidden = empty;
-      choice.querySelector('h2').textContent = empty ? 'Start a new batch' : 'Continue or start fresh?';
-      if (empty) el('michaels-weekly').before(choice); else choiceParent.appendChild(choice);
-      if (empty) choice.show(); else choice.showModal();
+      if (!choiceBatches.length) return await chooseBatch(true);
+      if (!reset && choiceBatches.length === 1) return await chooseBatch(false);
+      phase = 'choosing';
+      draw();
+      drawChoice();
+      choice.showModal();
     } catch (error) {
       if (generation !== epoch) return;
       phase = 'failed'; status('Could not open saved batches: '+error.message,true); draw();
@@ -165,6 +165,7 @@
   async function chooseBatch(fresh) {
     if (choiceBusy || (fresh && choiceBatches.length && !el('michaels-batch-clear-confirm').checked)) return;
     choiceBusy = true; drawChoice();
+    let generation = epoch;
     try {
       let id;
       if (fresh) {
@@ -174,26 +175,35 @@
           try { await global.LabelKitAPI.response('/michaels/temporary/'+encodeURIComponent(batch.visit_id)+'/close',{method:'POST',body:form},0); }
           catch (error) { if (error.status !== 410) throw error; }
         }
-        choice.close(); leave({discard:choiceBatches.length>0 || !!endpoint});
+        if (generation !== epoch) return;
+        choice.close();
+        if (endpoint || choiceBatches.length) leave();
+        generation = epoch;
         id = (await global.LabelKitAPI.json('/michaels/temporary/start',{method:'POST'},0)).visit_id;
       } else {
         id = el('michaels-batch-select').value || choiceBatches[0]?.visit_id;
         if (!id) return;
         choice.close();
         if (endpoint && endpoint !== '/michaels/temporary/'+encodeURIComponent(id)) leave();
+        generation = epoch;
       }
-      if (!visible) return;
+      if (!visible || generation !== epoch) return;
       endpoint = '/michaels/temporary/'+encodeURIComponent(id);
       await refresh(true);
     } catch (error) {
+      if (generation !== epoch) return;
       const message = 'Could not change batches: '+error.message;
       if (choice.open) { el('michaels-batch-choice-error').textContent=message; el('michaels-batch-choice-error').hidden=false; }
       else { phase='failed'; status(message,true); draw(); }
-    } finally { choiceBusy=false; drawChoice(); }
+    } finally {
+      choiceBusy = false;
+      if (choice.open) drawChoice();
+      if (generation !== epoch && visible && !endpoint) enter();
+    }
   }
 
   async function enter() {
-    if (endpoint || opening || choice.open || !visible) return;
+    if (endpoint || opening || choiceBusy || choice.open || !visible) return;
     opening=true; phase='starting'; status('Checking saved batches…'); draw();
     try { if (!await openCurrentLocalPreview()) await openChoice(); }
     finally { opening=false; }
@@ -204,6 +214,7 @@
   el('michaels-batch-clear-confirm').addEventListener('change',drawChoice);
   el('michaels-batch-select').addEventListener('change',drawChoice);
   function cancelChoice() {
+    if (choiceBusy) return;
     choice.close();
     if (endpoint) { phase=available?'ready':'failed'; draw(); }
     else { leave(); global.location.hash='#home'; }
@@ -213,7 +224,7 @@
   el('michaels-new-batch').addEventListener('click',()=>{
     if (global.LabelKitGenerationProgress.isActive()) return;
     if (phase==='failed' && endpoint) { refresh(true); return; }
-    openChoice();
+    openChoice(phase === 'ready');
   });
   global.addEventListener('pagehide', leave);
   global.addEventListener('pageshow', event => { if (event.persisted && visible) enter(); });

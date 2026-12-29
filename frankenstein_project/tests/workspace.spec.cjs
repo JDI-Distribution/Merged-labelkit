@@ -65,9 +65,11 @@ test('unsaved editor navigation can be cancelled and does not hide the sidebar',
 });
 test('Michaels empty batch setup is inline and leaves navigation available',async({page}) => {
   await page.route('**/michaels/temporary',r=>r.fulfill({json:{batches:[]}}));
+  await page.route('**/michaels/temporary/start',r=>r.fulfill({json:{visit_id:'blank'}}));
+  await page.route('**/michaels/temporary/blank',r=>r.fulfill({json:{completed:0}}));
   await page.goto('/#michaels');
-  await expect(page.getByRole('dialog',{name:'Start a new batch'})).toBeVisible();
-  expect(await page.locator('#michaels-batch-choice').evaluate(n=>n.matches(':modal'))).toBe(false);
+  await expect(page.locator('#michaels-batch-choice')).toBeHidden();
+  await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
   await expect(page.locator('#michaels-batch-continue')).toBeHidden();
   await page.getByRole('button',{name:'Go to Home',exact:true}).click();
   await expect(page.locator('#kit-selection')).toBeVisible();

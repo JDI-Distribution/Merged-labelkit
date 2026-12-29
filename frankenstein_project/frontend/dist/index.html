@@ -153,6 +153,17 @@
       <div class="upload-note hidden" id="workflow-note"></div>
     </div>
 
+      <section id="michaels-weekly" class="michaels-weekly module-surface-card" hidden aria-label="Michaels batch progress">
+        <div class="michaels-batch-heading"><label for="michaels-weekly-total">Total orders</label><button id="michaels-view-report" class="btn-secondary" type="button" onclick="showMichaelsMatchingReport()">View matching report</button><button id="michaels-new-batch" class="btn-secondary" type="button" hidden>Start new batch</button></div>
+        <p id="michaels-visible-report-summary" role="status" aria-live="polite">Add files as they arrive.</p>
+        <input id="michaels-weekly-total" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter total orders">
+        <strong id="michaels-weekly-summary" hidden>0 orders completed</strong>
+        <progress id="michaels-weekly-progress" hidden max="1" value="0" aria-label="Batch completed orders"></progress>
+        <span id="michaels-weekly-remaining" hidden>Enter the total orders expected this batch.</span>
+        <p id="michaels-visit-help">Files and numbering resume automatically. Batches expire after one hour of inactivity.</p>
+        <button id="michaels-weekly-download" class="btn-secondary" type="button" hidden>Open current batch output</button>
+        <p id="michaels-weekly-status" role="status" hidden></p>
+      </section>
     <div class="upload-grid">
       <!-- ASN XML upload; Michaels can retain its counterpart from earlier uploads. -->
       <div class="step-block module-surface-card">
@@ -196,10 +207,12 @@
             </svg>
           </div>
           <div class="drop-label">Click or drag PDF files here</div>
-          <div class="drop-hint">Upload bulk shipping labels from <strong>ShipStation</strong>. Keep <strong>US and CAN orders in separate PDFs</strong>, named clearly, <strong>Week_XX_US.pdf</strong> and <strong>Week_XX_CAN.pdf</strong> (replace XX with the week number). Each file keeps its own output PDF; multiple outputs are bundled in a ZIP. Named break pages appear only in the combined preview.</div>
+          <div class="drop-hint">ShipStation labels · Separate US and CAN PDFs</div>
         </div>
         <div class="file-list" id="pdf-file-list"></div>
-        <p class="michaels-source-warning">Known files and completed orders are reused. On your next visit, choose Continue or explicitly clear the batch before starting fresh.</p>
+        <details class="michaels-source-warning"><summary>File naming and output</summary>
+          Name files Week_XX_US.pdf and Week_XX_CAN.pdf using the week number. Each upload produces a separate PDF. Multiple PDFs download as a ZIP. Only the combined preview includes named break pages.
+        </details>
       </div>
 
     </div>
@@ -210,15 +223,6 @@
         <div class="kehe-generate-subtitle" id="generate-subtitle">Create labels and documents from the uploaded files.</div>
       </div>
 
-      <section id="michaels-weekly" class="michaels-weekly" hidden aria-label="Michaels batch progress">
-        <div class="michaels-batch-heading"><label for="michaels-weekly-total">Total orders</label><button id="michaels-view-report" class="btn-secondary" type="button" onclick="showMichaelsMatchingReport()">View matching report</button><button id="michaels-new-batch" class="btn-secondary" type="button" hidden>Start new batch</button></div>
-        <p id="michaels-visible-report-summary" role="status" aria-live="polite">Matched orders and missing XML or shipping labels appear in the matching report after processing.</p>
-        <input id="michaels-weekly-total" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter total orders">
-        <strong id="michaels-weekly-summary" hidden>0 orders completed</strong>
-        <progress id="michaels-weekly-progress" hidden max="1" value="0" aria-label="Batch completed orders"></progress>
-        <span id="michaels-weekly-remaining" hidden>Enter the total orders expected this batch.</span>
-        <p id="michaels-visit-help">Continue reuses saved files and numbering. Starting fresh requires clearing the previous batch; download your output first. Inactive batches expire after one hour.</p>
-        <button id="michaels-weekly-download" class="btn-secondary" type="button" hidden>Open current batch output</button>
 <section hidden id="generation-progress-dialog" class="generation-progress-dialog" aria-labelledby="generation-progress-title" aria-describedby="generation-progress-note">
   <div class="generation-progress-kicker">Michaels document processing</div>
   <h2 id="generation-progress-title" tabindex="-1">Preparing your Michaels documents</h2>
@@ -248,8 +252,7 @@
     <button id="generation-progress-close" class="btn-secondary" type="button" onclick="LabelKitGenerationProgress.close()">Done</button>
   </div>
 </section>
-        <p id="michaels-weekly-status" role="status">Starting a fresh temporary batch...</p>
-      </section>
+
       <div class="kehe-generate-buttons">
         <div class="kehe-document-actions" id="kehe-document-actions">
           <button class="btn-document" id="btn-kehe-pack-labels" onclick="prepareKeheDocument('packLabels')" disabled>
@@ -1434,6 +1437,9 @@
   </div>
 
 
+<aside id="workdrive-notice" role="status" aria-live="polite" hidden>
+  <div></div><button class="btn-secondary" type="button">Dismiss</button>
+</aside>
 <div class="editor-panel" id="workdrive-dialog" role="dialog" aria-modal="true" aria-labelledby="workdrive-title">
  <div class="editor-dialog kehe-product-master-dialog">
   <div class="editor-toolbar"><div class="editor-title" id="workdrive-title">Save generated files to WorkDrive</div></div>

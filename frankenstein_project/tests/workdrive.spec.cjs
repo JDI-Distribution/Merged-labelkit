@@ -78,9 +78,10 @@ test('order-file duplicate choices are explicit and submitted with the reviewed 
  expect(calls).toHaveLength(0);
  await page.getByRole('radio',{name:'Keep both (_1, _2, _3…)'}).check();
  await page.locator('#workdrive-run').click();
- await expect(page.locator('#workdrive-message')).toContainText('1 saved');
+ await expect(page.locator('#workdrive-dialog')).toBeHidden();
  expect(calls[0]).toMatchObject({choice:'keep_both',existing,confirm_remove_app_record:false});
- await expect(page.locator('#workdrive-items')).toContainText('packing_1.pdf');
+ await expect(page.locator('#workdrive-notice')).toContainText('packing_1.pdf');
+ await expect(page.locator('#workdrive-run')).toBeHidden();
 });
 
 test('individual order output saves to its order folder instead of the legacy label destination',async({page})=>{
@@ -177,8 +178,34 @@ test('select all covers filtered rows and generated file save warns on changed o
     await recordGeneratedOutput('operations-mpl',{scope:'operations',blob:new Blob([new Uint8Array(bytes)],{type:'application/pdf'}),pages:1,name:'packing.pdf',labelType:'Packing list and Ti-Hi'});
     workdriveGenerated('operations-mpl');
   },original);
-  await expect(page.locator('#workdrive-message')).toContainText('1 saved');
+  await expect(page.locator('#workdrive-notice')).toContainText('Saved to WorkDrive');
+  await expect(page.locator('#workdrive-dialog')).toBeHidden();
   expect(saves).toBe(2);
   expect(Buffer.from(uploaded).includes(Buffer.from(original))).toBeTruthy();
-  await expect(page.getByRole('link',{name:'Open in WorkDrive',exact:true})).toHaveAttribute('href','https://workdrive.zoho.com/file/remote1');
+  await expect(page.locator('#workdrive-notice a')).toHaveAttribute('href','https://workdrive.zoho.com/file/remote1');
+});
+
+test('bulk save retries only the failed file and dismisses the completed review',async({page})=>{
+  const calls=[];
+  await page.route('**/api/workdrive/status',r=>r.fulfill({json:{ready:true}}));
+  await page.route('**/api/workdrive/saved/*/prepare',r=>r.fulfill({json:transfer(r.request().url().includes('/B/')?'B':'A')}));
+  await page.route('**/api/workdrive/transfers/*/save',r=>{
+    const key=r.request().url().includes('/'+id+'/')?'A':'B';
+    calls.push(key);
+    if(key==='B' && calls.length===2)return r.fulfill({status:502,json:{detail:'Try again'}});
+    return r.fulfill({json:{...transfer(key),state:'saved',file_id:key,url:'https://workdrive.zoho.com/file/'+key}});
+  });
+  await openSaved(page);
+  await page.locator('#workdrive-select-all').check();
+  await page.getByRole('button',{name:'Save selected to WorkDrive'}).click();
+  await expect(page.locator('#workdrive-run')).toBeEnabled();
+  for(const box of await page.locator('[data-workdrive-reviewed]').all()) await box.check();
+  await page.locator('#workdrive-run').click();
+  await expect(page.locator('#workdrive-message')).toContainText('1 unsuccessful');
+  await page.locator('#workdrive-run').click();
+  await expect(page.locator('#workdrive-notice a')).toHaveCount(2);
+  expect(calls).toEqual(['A','B','B']);
+  await expect(page.locator('#workdrive-dialog')).toBeHidden();
+  await page.locator('#workdrive-notice button').click();
+  await expect(page.locator('#workdrive-notice')).toBeHidden();
 });

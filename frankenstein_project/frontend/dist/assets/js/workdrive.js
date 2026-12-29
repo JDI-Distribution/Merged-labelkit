@@ -24,6 +24,28 @@
     const all = document.getElementById('workdrive-select-all');
     if (all) { all.checked = !!visible.length && visible.every(id => selection.has(id)); all.indeterminate = visible.some(id => selection.has(id)) && !all.checked; }
   };
+  const notice = () => document.getElementById('workdrive-notice');
+  function notify(title, files = []) {
+    const box = notice();
+    box.querySelector('div').innerHTML = '<strong>'+escape(title)+'</strong>'+files.map(file => {
+      const name = escape(file.filename);
+      if (!file.url) return '<span>'+name+'</span>';
+      const label = file.simulated || localTest ? 'Open local test file' : 'Open in WorkDrive';
+      return '<a target="_blank" rel="noopener" href="'+escape(file.url)+'">'+label+' · '+name+'</a>';
+    }).join('');
+    box.hidden = false;
+  }
+  function closeReview() {
+    modal().classList.remove('visible');
+    pendingOrderForm = null;
+    pendingOrderNames = [];
+    if (location.hash.endsWith('/transfers')) closeCurrentRouteView();
+  }
+  function pending(row) {
+    const file = row.transfer;
+    if (!file || file.state === 'moved' || row.verified) return false;
+    return mode !== 'history' || (!file.file_id && file.intent !== 'move');
+  }
   function renderHistory() {
     const states = [...new Set(rows.map(row => row.transfer?.state).filter(Boolean))];
     const previousFilter = document.getElementById('workdrive-history-filter')?.value || '';
@@ -39,6 +61,7 @@
   }
   function render() {
     if (mode === 'order_details') {
+      document.getElementById('workdrive-run').hidden = false;
       document.getElementById('workdrive-items').innerHTML = pendingOrderNames.map((item,index) => `<article class="workdrive-item">
         <strong>Order ${escape(item.order_number)}</strong>
         ${item.raw_storefront ? `<p>Analytics storefront: ${escape(item.raw_storefront)}</p>` : ''}
@@ -76,13 +99,15 @@
         ${link ? `<a class="btn-secondary" href="${escape(link)}" target="_blank" rel="noopener">${label}</a>` : ''}
         ${review}${conflict}${resume}</article>`;
     }).join('');
-    document.getElementById('workdrive-run').disabled = busy || !rows.some(row => row.transfer && row.transfer.state !== 'moved');
+    const actionable = rows.some(pending);
+    document.getElementById('workdrive-run').hidden = !actionable;
+    document.getElementById('workdrive-run').disabled = busy || !actionable;
     document.getElementById('workdrive-run').textContent = mode === 'move' ? 'Move reviewed files to WorkDrive' : mode === 'history' ? 'Check unfinished saves' : 'Save reviewed files to WorkDrive';
     document.getElementById('workdrive-close').disabled = busy;
     document.getElementById('workdrive-removal').hidden = mode !== 'move';
     changed();
   }
-  function open(nextRows, action) {
+  function open(nextRows, action, silent = false) {
     historyRequest += 1;
     historyLoading = action === 'history';
     rows = nextRows; mode = action;
@@ -92,7 +117,9 @@
     else modal().setAttribute('aria-modal', 'true');
     document.getElementById('workdrive-remove-confirm').checked = false;
     document.getElementById('workdrive-title').textContent = action === 'history' ? 'WorkDrive Transfers' : action === 'move' ? 'Move generated packing lists to WorkDrive' : 'Save generated files to WorkDrive';
-    modal().classList.add('visible');
+    modal().classList.toggle('visible', !silent);
+    notice().hidden = true;
+    if (silent) notify('Saving files…');
     message(action === 'move' ? 'After each PDF is saved and verified, its saved packing list and version history will be removed from the app.' : 'The generated file will be saved in its WorkDrive folder. Existing saved packing lists stay in the app.');
     render();
   }
@@ -125,7 +152,7 @@
   }
   async function stageOrderForm(form) {
     form.append('batch', crypto.randomUUID());
-    open([], 'orders'); busy = true; render();
+    open([], 'orders', true); busy = true; render();
     try {
       await ready();
       const result = await window.LabelKitAPI.json('/api/workdrive/orders/prepare', {method:'POST', body:form}, 0);
@@ -134,6 +161,12 @@
       message('Save the approved files in Order Documents, in a separate folder for each order. Choose Overwrite, Keep both, or Skip for files that already exist.');
     } catch (error) { message(error.message); }
     finally { busy = false; render(); }
+    if (rows.length === 1 && !rows[0].existing) await run();
+    else showReview();
+  }
+  function showReview() {
+    notice().hidden = true;
+    modal().classList.add('visible');
   }
   window.workdriveSetVisible = ids => { visible = ids; changed(); };
   window.workdriveToggle = (id, checked) => { checked ? selection.add(id) : selection.delete(id); changed(); };
@@ -186,7 +219,7 @@
     }
     const entered = reference || window.prompt('Order number or batch reference for this generated file:', '');
     if (!entered?.trim()) return;
-    open([{name: output.name || 'Generated file', reviewRequired: false}], 'save');
+    open([{name: output.name || 'Generated file', reviewRequired: false}], 'save', true);
     busy = true; render();
     try {
       await ready();
@@ -201,6 +234,7 @@
     } catch (error) { rows[0].error = error.message; message(error.message); }
     finally { busy = false; render(); }
     if (rows[0]?.transfer && !rows[0].error) await run();
+    else showReview();
   };
   window.workdriveHistory = async () => {
     if (busy || isOpen()) return;
@@ -218,7 +252,7 @@
     finally { if (current()) { historyLoading = false; render(); } }
   };
   window.workdriveResumeMove = index => {
-    rows = [rows[index]]; mode = 'move';
+    rows = [{...rows[index], verified:false}]; mode = 'move';
     modal().classList.remove('workdrive-history-page');
     modal().setAttribute('role', 'dialog');
     modal().setAttribute('aria-modal', 'true');
@@ -247,7 +281,8 @@
     let saved = 0, moved = 0, failed = 0, skipped = 0;
     try {
       for (const row of rows) {
-        if (!row.transfer || row.transfer.state === 'moved' || row.choice === 'skip' || (row.existing && !row.choice && !row.transfer.file_id) || (mode === 'history' && (row.transfer.file_id || row.transfer.intent === 'move')) || (!row.reviewed && !row.transfer.file_id)) { skipped++; continue; }
+        if (!pending(row)) continue;
+        if (row.choice === 'skip' || (row.existing && !row.choice) || (!row.reviewed && !row.transfer.file_id)) { skipped++; continue; }
         try {
           const action = mode === 'move' ? 'move' : 'save';
           const payload = {draft_id: row.id, confirm_remove_app_record: action === 'move', choice:row.choice, existing:row.existing};
@@ -259,6 +294,9 @@
             if (!window.confirm(`This order/document was already saved by ${user} on ${prior.created_at}. Save the changed output as a separate revision?`)) { skipped++; continue; }
             value = await api(`/transfers/${row.transfer.id}/${action}`, {...payload, allow_revision: true});
           }
+          if (!value.file_id && value.state !== 'moved') throw new Error('Save not verified. Check WorkDrive transfers before retrying.');
+          row.alreadySaved = !!(row.transfer.file_id || value.reused || value.previously_saved_by);
+          row.verified = true;
           row.transfer = value; row.error = '';
           row.existing = null;
           if (value.state === 'moved') {
@@ -277,12 +315,23 @@
         render();
       }
       window.renderSavedMplList?.();
-      message(`${saved} saved · ${moved} moved · ${failed} unsuccessful · ${skipped} skipped. Unsuccessful app entries were retained.`);
+      const complete = rows.length && rows.every(row => row.transfer?.file_id && !pending(row));
+      if (complete && (mode === 'save' || mode === 'orders')) {
+        const files = rows.map(row => row.transfer);
+        const destination = localTest || files[0].simulated ? 'local test storage' : 'WorkDrive';
+        const already = rows.every(row => row.alreadySaved);
+        closeReview();
+        notify((already ? 'Already saved to ' : 'Saved to ')+destination, files);
+      } else {
+        if (!isOpen()) showReview();
+        message(`${saved} saved · ${moved} moved · ${failed} unsuccessful · ${skipped} skipped.` + (failed ? ' Unsuccessful app entries were retained.' : ''));
+      }
     } finally { busy = false; render(); }
   }
   document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('workdrive-run').addEventListener('click', run);
-    document.getElementById('workdrive-close').addEventListener('click', () => { if (!busy) { modal().classList.remove('visible'); pendingOrderForm = null; pendingOrderNames = []; if (location.hash.endsWith('/transfers')) closeCurrentRouteView(); } });
+    document.getElementById('workdrive-close').addEventListener('click', () => { if (!busy) closeReview(); });
+    notice().querySelector('button').addEventListener('click', () => { notice().hidden = true; });
     document.getElementById('workdrive-items').addEventListener('change', event => {
       if (event.target.id === 'workdrive-history-filter') document.querySelectorAll('[data-transfer-state]').forEach(row => { row.hidden = !!event.target.value && row.dataset.transferState !== event.target.value; });
     });
