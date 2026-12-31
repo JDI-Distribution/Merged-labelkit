@@ -71,12 +71,20 @@ test('report filters, natural sorting, serials and CSV follow the same view',asy
 test('matching report is reachable from batch details with matched and missing-file counts',async({page})=>{
  await page.setViewportSize({width:1366,height:768});
  await openReport(page,reportState());
- await expect(page.locator('#michaels-visible-report-summary')).toContainText('Matched');
- await expect(page.locator('#michaels-visible-report-summary')).toContainText('Shipping labels needed');
+ await expect(page.locator('#michaels-weekly-summary')).toHaveText('3 of 20 orders completed');
+ await expect(page.locator('#michaels-weekly-remaining')).toContainText('Add 1 shipping label');
+ await expect(page.locator('#match-summary')).toBeHidden();
+ await expect(page.locator('#match-rules')).toBeHidden();
+ await expect(page.locator('#report-title')).toHaveText('Order matches');
  await page.getByRole('button',{name:'View matching report',exact:true}).click();
  await expect(page.locator('#michaels-report-search')).toBeFocused();
- const bounds=await page.locator('#match-panel').boundingBox();
- expect(bounds.y).toBeLessThan(130);
+ // A compact report can fit entirely before its heading reaches the top.
+ await expect(page.locator('#report-title')).toBeInViewport({ratio:1});
+ await expect(page.locator('#match-table-body tr').first()).toBeInViewport({ratio:1});
+ await expect.poll(()=>page.locator('#match-panel').evaluate(panel=>{
+   const scroller=panel.closest('#upload-page');
+   return panel.getBoundingClientRect().top < 130 || scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop < 2;
+ })).toBe(true);
  await expect(page.locator('#match-table-body')).toContainText('XML match needed');
  await expect(page.locator('#match-table-body')).toContainText('Shipping label needed');
 });

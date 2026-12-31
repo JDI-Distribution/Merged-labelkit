@@ -3318,7 +3318,7 @@
   function renderSummary(report) {
     const cfg = currentConfig();
     const summary = (report && report.summary) || {};
-    const labels = report?.weekly ? [['weekly_total','Batch total'],['matched_pages','Matched'],['remaining','Orders left'],['xml_needed','XML needed'],['shipping_needed','Shipping labels needed']] : cfg.summaryLabels;
+    const labels = cfg.summaryLabels;
     const knownEntries = labels
       .filter(([key]) => Object.prototype.hasOwnProperty.call(summary, key))
       .map(([key, label]) => [label, summary[key]]);
@@ -3355,14 +3355,11 @@
     }
     const rows = (report && report.rows) || [];
 
-    const rules = selectedKit === 'michaels' && report && Array.isArray(report.matching_rules) && report.matching_rules.length
-      ? report.matching_rules.join(' • ')
-      : cfg.reportRules;
-
-    document.getElementById('report-title').textContent = report?.weekly ? 'Batch matching & remaining orders' : cfg.reportTitle;
-    document.getElementById('match-rules').textContent = rules;
+    document.getElementById('report-title').textContent = report?.weekly ? 'Order matches' : cfg.reportTitle;
+    document.getElementById('match-rules').textContent = report?.weekly ? '' : report?.matching_rules?.join(' • ') || cfg.reportRules;
     setReportTableMode(selectedKit);
-    renderSummary(report);
+    if (report?.weekly) document.getElementById('match-summary').replaceChildren();
+    else renderSummary(report);
     document.getElementById('match-table-head').innerHTML = renderReportHeader(columns);
 
     if (selectedKit === 'michaels' && report?.weekly) {
@@ -3431,6 +3428,7 @@
       d.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span><button class="remove" type="button" aria-label="Remove ${escapeHtml(f.name)}" onclick="removeFile('${type}',${i})">×</button>`;
       el.appendChild(d);
     });
+    if (type === 'xml' && selectedKit === 'michaels') window.LabelKitMichaelsSessions.countXml(files);
     checkReady();
   }
 
@@ -3491,7 +3489,11 @@
     const isReady = selectedKit === 'michaels'
       ? xmlFiles.length > 0 || pdfFiles.length > 0 || window.LabelKitMichaelsSessions.hasSources()
       : cfg.requiresPdf ? (xmlFiles.length > 0 && pdfFiles.length > 0) : xmlFiles.length > 0;
-    btn.disabled = !isReady;
+    const michaels = selectedKit === 'michaels';
+    const help = document.getElementById('michaels-generate-help');
+    help.textContent = michaels && isReady ? window.LabelKitMichaelsSessions.blocker() : '';
+    help.hidden = !help.textContent;
+    btn.disabled = !isReady || !!help.textContent || (michaels && window.LabelKitGenerationProgress.isActive());
 
     const palletBtn = document.getElementById('btn-kehe-pallet-label');
     const mplBtn = document.getElementById('btn-kehe-mpl');
@@ -3652,7 +3654,7 @@
     const generationStatus = (message, kind) => setStatus(showGenerationProgress ? '' : message, showGenerationProgress ? '' : kind);
     const restoringSaved = selectedKit === 'michaels' && savedAction.viewResult;
     let resultSummary = null;
-    if (!restoringSaved && showGenerationProgress && (!window.LabelKitMichaelsSessions.canSubmit()
+    if (!restoringSaved && showGenerationProgress && (window.LabelKitMichaelsSessions.blocker()
         || (!xmlFiles.length && !pdfFiles.length && !window.LabelKitMichaelsSessions.hasSources()))) return;
     if (!showGenerationProgress && cfg.requiresPdf && (!xmlFiles.length || !pdfFiles.length)) return;
     if (!showGenerationProgress && !cfg.requiresPdf && !xmlFiles.length) return;

@@ -5,46 +5,125 @@
   let state = null, available = false, loading = null, lastRefresh = 0, receipt = '';
   const choice = el('michaels-batch-choice');
   let choiceBatches = [], choiceBusy = false;
-  const total = () => Number(el('michaels-weekly-total').value);
+  const input = el('michaels-weekly-total');
+  const total = () => Number(input.value);
+  const validTotal = () => Number.isSafeInteger(total()) && total() > 0;
+  let manual = false, counting = false, countError = false, revision = 0;
+  let selectedIds = new Set();
+
+  // Match normalize_sscc in the Michaels renderer, including the GS1 00 prefix.
+  function sscc(value) {
+    const digits = value.replace(/\D/g, '');
+    return digits.length >= 20 && digits.startsWith('00') ? digits.slice(2,20) : digits.slice(-18);
+  }
+
+  async function countXml(files) {
+    const current = ++revision;
+    if (!input.value) manual = false;
+    selectedIds = new Set();
+    counting = files.length > 0;
+    countError = false;
+    if (!visible) return;
+    draw();
+    if (!counting) return;
+    const ids = new Set();
+    try {
+      for (const file of files.slice()) {
+        const text = await file.text();
+        if (revision !== current) return;
+        const xml = new DOMParser().parseFromString(text, 'application/xml');
+        const packs = xml.querySelectorAll('HL-LOOP > SegmentRef[ID="HL"] > Element[Pos="03"][Value="P"]');
+        if (!packs.length || xml.querySelector('parsererror')) throw new Error();
+        for (const pack of packs) {
+          const man = pack.closest('HL-LOOP').querySelector(':scope > SegmentRef[ID="MAN"] > Element[Pos="02"]');
+          const id = sscc(man?.getAttribute('Value') || '');
+          if (id.length !== 18) throw new Error();
+          ids.add(id);
+        }
+      }
+      selectedIds = ids;
+    } catch {
+      if (revision !== current) return;
+      countError = true;
+    }
+    counting = false;
+    draw();
+  }
+
+  function blocker() {
+    if (!available || !endpoint) return phase === 'starting' ? 'Connecting to the batch…' : 'Check the batch connection above.';
+    if (counting) return 'Counting XML orders…';
+    if (!validTotal()) return 'Enter a positive whole number in Total orders or add a valid ASN XML file.';
+    return '';
+  }
 
   function draw() {
     el('michaels-weekly').dataset.connection = phase;
-    if (state?.total != null && !el('michaels-weekly-total').value) el('michaels-weekly-total').value = state.total;
-    const target = Number.isSafeInteger(total()) && total() > 0 ? total() : null;
+    const ids = new Set(selectedIds);
+    for (const id of state?.xml_ssccs || []) ids.add(sscc(id));
+    const count = Math.max(ids.size, state?.xml_orders || 0);
+    if (!manual) input.value = countError ? state?.total || '' : count || state?.total || '';
+    const info = el('michaels-count-info');
+    const found = count + (count === 1 ? ' order' : ' orders');
+    info.textContent = counting ? 'Counting orders…'
+      : countError ? 'Check the XML and enter the full batch size.'
+      : manual && validTotal() && count && total() !== count
+        ? `Found ${found} in the XML. The full batch has ${total()} ${total() === 1 ? 'order' : 'orders'}.`
+      : count ? `We found ${found}. Expecting more? Change the total before you generate.`
+      : 'Add your XML to fill this in automatically, or type the total now.';
+    el('michaels-use-count').hidden = !manual || !count || counting || countError;
+    const target = validTotal() ? total() : null;
     const completed = state?.completed || 0;
     const hasWork = !!(state?.has_xml || state?.has_pdf || completed);
-    const showCounts = target != null || completed > 0;
-    el('michaels-weekly-summary').hidden = !showCounts;
-    el('michaels-weekly-progress').hidden = !showCounts;
-    el('michaels-weekly-remaining').hidden = !showCounts;
+    el('michaels-weekly').hidden = !visible || (!hasWork && !['failed','ended'].includes(phase));
     el('michaels-new-batch').hidden = !hasWork && !['failed','ended'].includes(phase);
     el('michaels-new-batch').textContent = phase === 'failed' ? 'Try again' : 'Start new batch';
-    el('michaels-weekly-summary').textContent = target ? `${completed.toLocaleString()} of ${target.toLocaleString()} orders completed` : `${completed.toLocaleString()} orders completed`;
-    el('michaels-weekly-remaining').textContent = target
-      ? completed > target ? `${(completed-target).toLocaleString()} orders above your batch total` : `${(target-completed).toLocaleString()} ${target-completed === 1 ? 'order' : 'orders'} left in this batch`
-      : 'Enter the total orders expected in this batch.';
-    el('michaels-weekly-remaining').dataset.complete = String(target != null && completed >= target);
+    el('michaels-view-report').hidden = !hasWork;
+    const summary = el('michaels-weekly-summary');
+    summary.hidden = !hasWork;
+    summary.textContent = completed === target && target === 1 ? '1 order completed' : target
+      ? `${completed.toLocaleString()} of ${target.toLocaleString()} ${target === 1 ? 'order' : 'orders'} completed`
+      : `${completed.toLocaleString()} orders completed`;
     const bar = el('michaels-weekly-progress');
-    bar.max = target || 1; bar.value = Math.min(completed, bar.max);
+    bar.hidden = !target || !hasWork;
+    bar.max = target || 1;
+    bar.value = Math.min(completed, bar.max);
+
+    const xmlOrders = count || state?.report?.summary.xml_orders;
+    const gap = target && xmlOrders != null ? Math.max(0,target-xmlOrders) : null;
+    const labels = state?.report?.summary.shipping_needed;
+    const needs = [];
+    if (gap) needs.push(`Add XML for ${gap} more ${gap === 1 ? 'order' : 'orders'}`);
+    if (labels > 0) needs.push(`Add ${labels} shipping ${labels === 1 ? 'label' : 'labels'}`);
+    if (state?.report?.rows.some(row => row.status === 'XML match needed')) needs.push('Review unmatched labels');
+    if (target && completed > target) needs.push('Check the batch total');
+    if (!needs.length && target > completed) needs.push(`${target-completed} ${target-completed === 1 ? 'order' : 'orders'} left`);
+    const remaining = el('michaels-weekly-remaining');
+    remaining.hidden = !hasWork || !needs.length;
+    remaining.textContent = needs.join(' · ');
     const outputPanel = el('generation-progress-dialog');
     const outputShown = !outputPanel.hidden && ['complete','partial'].includes(outputPanel.dataset.state);
     el('michaels-weekly-download').hidden = !(state?.saved_result_id || state?.run?.output_path) || outputShown;
-    if (!el('michaels-weekly').hidden && state?.report && typeof global.renderReport === 'function') {
-      const xmlOrders = state.report.summary.xml_orders;
-      const gap = target != null && xmlOrders != null ? Math.max(0,target-xmlOrders) : null;
+    if (visible && state?.report && typeof global.renderReport === 'function') {
       let rows = state.report.rows;
       if (xmlOrders != null) {
         rows = rows.filter(row => !row.xml_total_gap);
         if (gap) rows = [...rows, {status:'XML needed',xml_total_gap:true,order_number:'',tracking:'',
-          details:`${gap} orders`,source:'Not supplied',
-          note:`${gap} more unique orders are needed in XML to reach the batch total. See any unmatched shipping labels for known identifiers.`}];
+          details:`${gap} ${gap === 1 ? 'order' : 'orders'}`,source:'Not supplied',
+          note:`${gap} more ${gap === 1 ? 'order is' : 'orders are'} needed in XML to reach the batch total.`}];
       }
       global.renderReport({...state.report,rows,summary:{...state.report.summary,
         weekly_total:target ?? 'Not entered',
         ...(xmlOrders != null ? {xml_needed:gap ?? 'Enter batch total'} : {}),
         remaining:target != null ? Math.max(0,target-completed) : 'Enter batch total'}});
     }
-    if (!el('michaels-weekly').hidden && !global.LabelKitGenerationProgress.isActive()) el('btn-label').textContent = phase === 'starting' ? 'Connecting…' : phase === 'choosing' ? 'Choose a batch' : phase !== 'ready' ? 'Connection required' : hasWork ? 'Continue batch' : 'Generate documents';
+    if (visible && !global.LabelKitGenerationProgress.isActive()) {
+      const action = hasWork ? 'Continue batch' : 'Generate documents';
+      el('btn-label').textContent = phase === 'starting' ? 'Connecting…'
+        : phase === 'choosing' ? 'Choose a batch'
+        : phase !== 'ready' ? 'Connection required'
+        : target ? `${action} · ${target} ${target === 1 ? 'order' : 'orders'} total` : action;
+    }
     if (typeof global.checkReady === 'function') global.checkReady();
   }
 
@@ -56,6 +135,10 @@
       try {
         const next = await global.LabelKitAPI.json(url, {}, 0);
         if (generation !== epoch) return;
+        if (!state && next.total && next.total !== next.xml_orders && !manual) {
+          manual = true;
+          input.value = next.total;
+        }
         state = next;
         available = true;
         phase = 'ready';
@@ -82,7 +165,10 @@
     epoch++;
     const hadVisit = !!(endpoint || state);
     endpoint = null; opening = false; state = null; available = false; loading = null; receipt = '';
-    if (discard) el('michaels-weekly-total').value = '';
+    revision++;
+    selectedIds.clear();
+    counting = countError = manual = false;
+    if (discard) input.value = '';
     if (choice.open) choice.close();
     if (discard) global.LabelKitGenerationProgress.close();
     if (discard && hadVisit && typeof global.clearMichaelsBatchUploads === 'function') global.clearMichaelsBatchUploads();
@@ -230,17 +316,20 @@
   global.addEventListener('pageshow', event => { if (event.persisted && visible) enter(); });
   global.setInterval(() => { if (visible && endpoint) refresh(); }, 15000);
 
-  el('michaels-weekly-total').addEventListener('input', draw);
+  input.addEventListener('input', () => { manual = true; draw(); });
+  el('michaels-use-count').addEventListener('click', () => { manual = false; draw(); });
   el('michaels-weekly-download').addEventListener('click', () => global.generate({ viewResult: state.saved_result_id || state.run.result_id }));
   global.LabelKitMichaelsSessions = {
     show: isMichaels => {
       visible = isMichaels;
+      el('michaels-count').hidden = !isMichaels;
       el('michaels-weekly').hidden = !isMichaels;
       if (isMichaels) enter(); else leave();
     },
     receipt: () => receipt,
     refresh: () => refresh(true), hasSources: () => !!(state?.has_xml || state?.has_pdf), hasReport: () => !!state?.report,
-    canSubmit: () => !!endpoint && available && Number.isSafeInteger(total()) && total() > 0,
+    countXml, blocker,
+    canSubmit: () => !blocker(),
     update: () => { if (Date.now()-lastRefresh > 1500) { lastRefresh = Date.now(); refresh(); } },
     request: async (form, viewId) => {
       if (viewId) return global.LabelKitAPI.response(`/results/${encodeURIComponent(viewId)}/status`, {}, 0);

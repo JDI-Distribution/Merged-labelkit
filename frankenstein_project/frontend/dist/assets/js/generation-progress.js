@@ -37,15 +37,15 @@
       else item.removeAttribute('aria-current');
       item.querySelector('span').textContent = complete || index < step ? '\u2713' : String(index + 1);
     });
-    element('generation-step-label').textContent = complete ? 'All steps complete' : `Step ${step + 1} of ${steps.length}`;
+    element('generation-step-label').textContent = complete ? 'File generation complete' : `Step ${step + 1} of ${steps.length}`;
     element('generation-phase-title').textContent = complete ? 'Ready to download' : steps[step];
     const bar = element('generation-progress-bar');
     bar.hidden = false;
-    bar.setAttribute('aria-label', complete ? 'All steps complete' : steps[step]);
+    bar.setAttribute('aria-label', complete ? 'File generation complete' : steps[step]);
     if (complete) {
       bar.max = 1;
       bar.value = 1;
-      element('generation-phase-count').textContent = 'Complete';
+      element('generation-phase-count').textContent = 'Files ready';
     } else if (phase?.total > 0 && phase.step === step) {
       const count = Math.max(0, Math.min(phase.completed, phase.total));
       bar.max = phase.total;

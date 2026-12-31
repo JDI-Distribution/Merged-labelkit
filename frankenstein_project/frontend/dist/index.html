@@ -154,14 +154,17 @@
     </div>
 
       <section id="michaels-weekly" class="michaels-weekly module-surface-card" hidden aria-label="Michaels batch progress">
-        <div class="michaels-batch-heading"><label for="michaels-weekly-total">Total orders</label><button id="michaels-view-report" class="btn-secondary" type="button" onclick="showMichaelsMatchingReport()">View matching report</button><button id="michaels-new-batch" class="btn-secondary" type="button" hidden>Start new batch</button></div>
-        <p id="michaels-visible-report-summary" role="status" aria-live="polite">Add files as they arrive.</p>
-        <input id="michaels-weekly-total" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter total orders">
-        <strong id="michaels-weekly-summary" hidden>0 orders completed</strong>
-        <progress id="michaels-weekly-progress" hidden max="1" value="0" aria-label="Batch completed orders"></progress>
-        <span id="michaels-weekly-remaining" hidden>Enter the total orders expected this batch.</span>
-        <p id="michaels-visit-help">Files and numbering resume automatically. Batches expire after one hour of inactivity.</p>
-        <button id="michaels-weekly-download" class="btn-secondary" type="button" hidden>Open current batch output</button>
+        <div class="michaels-batch-heading">
+          <div class="michaels-batch-overview">
+            <strong id="michaels-weekly-summary" role="status">Batch progress</strong>
+            <progress id="michaels-weekly-progress" hidden max="1" value="0" aria-label="Batch completed orders"></progress>
+            <p id="michaels-weekly-remaining" hidden></p>
+            <small>Saved for 1 hour after your last activity</small>
+          </div>
+          <button id="michaels-weekly-download" class="btn-secondary" type="button" hidden>Open current batch output</button>
+          <button id="michaels-view-report" class="btn-secondary" type="button" onclick="showMichaelsMatchingReport()">View matching report</button>
+          <button id="michaels-new-batch" class="btn-secondary" type="button" hidden>Start new batch</button>
+        </div>
         <p id="michaels-weekly-status" role="status" hidden></p>
       </section>
     <div class="upload-grid">
@@ -277,6 +280,18 @@
           </button>
         </div>
 
+        <div id="michaels-count" hidden>
+          <div>
+            <label for="michaels-weekly-total">How many orders are in the full batch?</label>
+            <p id="michaels-count-info" role="status"></p>
+            <p id="michaels-generate-help" role="status" hidden></p>
+          </div>
+          <div class="michaels-count-entry">
+            <label for="michaels-weekly-total">Total orders</label>
+            <input id="michaels-weekly-total" type="number" min="1" step="1" inputmode="numeric" placeholder="Total" aria-describedby="michaels-count-info michaels-generate-help">
+            <button type="button" id="michaels-use-count" class="btn-secondary" hidden>Use XML total</button>
+          </div>
+        </div>
         <button class="btn-generate" id="btn-generate" onclick="generate()" disabled>
           <span class="spinner" id="spinner"></span>
           <svg id="btn-icon" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -338,14 +353,14 @@
       </div>
       <div id="michaels-report-controls" class="michaels-report-controls" hidden>
         <div class="michaels-report-filter-grid">
-          <label class="michaels-report-search">Search<input id="michaels-report-search" type="search" placeholder="Tracking, PO, store, SSCC or filename" oninput="updateMichaelsReportView()"></label>
+          <label class="michaels-report-search">Search<input id="michaels-report-search" type="search" placeholder="Search orders" title="Tracking, PO, store, SSCC or filename" oninput="updateMichaelsReportView()"></label>
           <label>Status<select id="michaels-report-status" onchange="updateMichaelsReportView()"><option value="">All statuses</option></select></label>
           <label>Source<select id="michaels-report-source" onchange="updateMichaelsReportView()"><option value="">All sources</option></select></label>
           <label>Sort by<select id="michaels-report-sort" onchange="changeMichaelsReportSort(this.value)"><option value="">Original order</option></select></label>
           <button id="michaels-report-direction" class="btn-secondary" type="button" onclick="toggleMichaelsReportDirection()" disabled>Ascending ↑</button>
           <button id="michaels-report-reset" class="btn-secondary" type="button" onclick="resetMichaelsReportFilters()">Reset</button>
         </div>
-        <div class="michaels-report-view-meta"><span id="michaels-report-count" role="status"></span><span>Click a column heading to sort. Export follows this view.</span></div>
+        <div class="michaels-report-view-meta"><span id="michaels-report-count" role="status"></span><span>Export includes filtered rows only.</span></div>
       </div>
       <div class="match-table-wrap">
         <table class="match-table">

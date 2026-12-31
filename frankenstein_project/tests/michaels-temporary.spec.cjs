@@ -7,8 +7,15 @@ test('saved batch survives reload until the user acknowledges clearing it',async
   const xml='<ASN><SegmentRef ID="BSN"><Element Pos="02" Value="TEST"/></SegmentRef><HL-LOOP><SegmentRef ID="HL"><Element Pos="03" Value="O"/></SegmentRef><SegmentRef ID="PRF"><Element Pos="01" Value="40000001"/></SegmentRef></HL-LOOP><HL-LOOP><SegmentRef ID="HL"><Element Pos="03" Value="P"/></SegmentRef><SegmentRef ID="MAN"><Element Pos="02" Value="000000000000000001"/></SegmentRef><SegmentRef ID="REF"><Element Pos="02" Value="1Z999AA10123456781"/></SegmentRef></HL-LOOP></ASN>';
   await page.goto('/#michaels');
   await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
-  await page.locator('#michaels-weekly-total').fill('100');
   await page.locator('#xml-input').setInputFiles({name:'temporary.xml',mimeType:'application/xml',buffer:Buffer.from(xml)});
+  const total=page.locator('#michaels-weekly-total');
+  await expect(total).toHaveValue('1');
+  await total.fill('');
+  await expect(page.locator('#btn-generate')).toBeDisabled();
+  await expect(page.locator('#michaels-generate-help')).toBeVisible();
+  await page.locator('#michaels-use-count').click();
+  await expect(total).toHaveValue('1');
+  await total.fill('100');
   await page.locator('#btn-generate').click();
   await expect(page.locator('#generation-progress-title')).toHaveText('Waiting for matches');
   const current=(await (await request.get('/michaels/temporary')).json()).batches[0].visit_id;

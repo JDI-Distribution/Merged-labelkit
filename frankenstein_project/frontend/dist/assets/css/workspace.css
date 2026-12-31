@@ -30,8 +30,6 @@
 #michaels-report-controls .michaels-report-filter-grid > label { flex:1 1 120px; min-width:110px; }
 #michaels-report-controls .michaels-report-filter-grid > .michaels-report-search { flex:2 1 180px; }
 #michaels-report-controls .michaels-report-filter-grid > button { flex:0 0 auto; width:auto; min-width:86px; min-height:38px; white-space:nowrap; }
-.michaels-batch-heading { flex-wrap:wrap; gap:8px; }
-.michaels-batch-heading > label { margin-right:auto; }
 #saved-mpl-modal .table-filter-control { min-width:110px; flex:1 1 120px; }
 #saved-mpl-modal .table-filter-control--search { flex:2 1 220px; }
 #saved-mpl-modal .table-filter-control:has(input[type="date"]) { flex-basis:140px; }
@@ -388,13 +386,17 @@ body[data-module="kehe"] .empty-kehe-report :is(.match-table-wrap,.kehe-extracte
 #michaels-weekly progress { height:8px; }
 #michaels-weekly > p { margin:0; }
 .michaels-source-warning summary { cursor:pointer; font-weight:600; }
-@media (min-width:760px) {
-  #michaels-weekly { grid-template-columns:minmax(150px,1fr) minmax(0,3fr); align-items:center; column-gap:18px; }
-  #michaels-weekly > * { grid-column:1/-1; }
-  #michaels-weekly-total { grid-column:1; grid-row:2/4; }
-  #michaels-weekly-summary { grid-column:2; grid-row:2; }
-  #michaels-weekly-progress { grid-column:2; grid-row:3; }
-}
+#michaels-count:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:16px; background:#fff7f5; border:1px solid #f3c6bf; border-radius:12px; scroll-margin-top:100px; }
+#michaels-count > div:first-child { flex:1 1 300px; }
+#michaels-count label { font-size:16px; font-weight:700; color:#163449; cursor:pointer; }
+#michaels-count p { margin:5px 0 0; font-size:14px; line-height:1.45; color:#425666; }
+#michaels-count #michaels-generate-help { color:#ac2818; font-weight:600; }
+.michaels-count-entry { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+#michaels-count .michaels-count-entry label { font-size:14px; }
+#michaels-weekly-total { background:white; color:#172f42; border:2px solid #c93b25; border-radius:8px; font:700 20px/1.2 var(--ui-font); padding:10px; width:110px; text-align:center; }
+#michaels-weekly-total:focus { outline:3px solid #fbc5ba; outline-offset:2px; }
+#michaels-use-count { font-size:13px; }
+#michaels-count [hidden] { display:none; }
 #workdrive-notice:not([hidden]) { position:fixed; bottom:16px; right:16px; z-index:100000; display:flex; align-items:center; gap:14px; width:min(410px,calc(100vw - 32px)); padding:16px; box-sizing:border-box; background:white; color:#163849; border:1px solid #c2dcd6; border-left:4px solid #138477; border-radius:12px; box-shadow:0 8px 32px #14384a26; font-size:14px; }
 #workdrive-notice div { min-width:0; overflow-wrap:anywhere; max-height:30vh; overflow:auto; }
 #workdrive-notice a, #workdrive-notice span { display:block; margin-top:6px; color:#096963; }

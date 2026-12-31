@@ -23,12 +23,6 @@
     region.scrollIntoView({block:'center'});
     if(target)target.focus({preventScroll:true});
   };
-  const summary = document.getElementById('match-summary');
-  new MutationObserver(()=>{
-    if (document.body.dataset.module !== 'michaels') return;
-    const parts = [...summary.querySelectorAll('.match-pill')].map(pill=>[pill.querySelector('strong')?.textContent,pill.querySelector('span')?.textContent].filter(Boolean).join(': '));
-    document.getElementById('michaels-visible-report-summary').textContent = parts.length && !parts[0].includes('Waiting for run') ? parts.join(' · ') : 'Add files as they arrive.';
-  }).observe(summary,{childList:true,subtree:true});
   window.openQuickDocument = async (button,mode) => {
     button.disabled=true;
     button.setAttribute('aria-busy','true');
@@ -93,7 +87,7 @@
     const michaels=document.body.dataset.module==='michaels';
     retailerNav.replaceChildren();
     const stages=michaels
-      ? [['Batch Details','#michaels-weekly'],['Upload ASN & Shipping Labels','.upload-grid'],['Validate Orders','#match-panel'],['Preview & Download','#generation-progress-dialog']]
+      ? [['Upload files','.upload-grid'],['Check total & generate','#michaels-count'],['Validate Orders','#match-panel'],['Preview & Download','#generation-progress-dialog']]
       : [['Upload ASN XML','.upload-grid'],['Review Shipment','#kehe-extracted-panel'],['Prepare Documents','#kehe-document-actions'],['Generate & Preview','.generate-block']];
     stages.forEach(([label,selector])=>{
       const button=document.createElement('button');button.type='button';button.className='btn-secondary';button.textContent=label;
@@ -111,14 +105,12 @@
   updateRetailerNavigation();
   function updateRetailerHelp() {
     const kehe=document.body.dataset.module==='kehe';
-    const generate=document.getElementById('btn-generate');
     const documentButtons=[...document.querySelectorAll('#kehe-document-actions button')];
     document.getElementById('retailer-action-help').textContent=kehe
       ? (documentButtons.every(button=>button.disabled) ? 'Upload ASN XML to enable document preparation. Multiple POs must belong to the same shipment.' : 'Choose a document to prepare, or generate GS1 labels. Review editable documents before approving their PDF.')
-      : (generate.disabled ? 'Add ASN XML and shipping-label PDFs, then enter the expected total orders to begin. Existing batch results remain in the matching report.' : 'Process the uploaded files to update matching results and prepare the batch output.');
-    const previewButtons=[...document.querySelectorAll(kehe?'#kehe-preview-actions button':'#btn-open-preview')];
-    document.getElementById('retailer-preview-help').textContent=previewButtons.every(button=>button.disabled)
-      ? (kehe?'Previews become available after their document is generated or approved. Export for Excel becomes available when report rows exist.':'Preview and Save to WorkDrive become available after batch files are generated. Export for Excel uses the current report view.') : '';
+      : '';
+    document.getElementById('retailer-preview-help').textContent = kehe && !document.querySelector('#kehe-preview-actions button:enabled')
+      ? 'Previews become available after their document is generated or approved. Export for Excel becomes available when report rows exist.' : '';
     document.getElementById('match-panel').classList.toggle('empty-kehe-report',kehe && !document.querySelector('#match-table-body tr:not(.empty-row) td:not(.empty-row)'));
   }
   new MutationObserver(updateRetailerHelp).observe(document.querySelector('.generate-block'),{attributes:true,subtree:true,attributeFilter:['disabled']});

@@ -3,14 +3,13 @@
 ## Local preview
 
 Open [LabelKit](http://127.0.0.1:9005/#home) on this workstation.
-The local Docker container `labelkit-lean-local` runs `merged-labelkit:2026.12.29-local.1`
+The local Docker container `labelkit-lean-local` runs `merged-labelkit:2026.12.31-ui.1`
 with the frontend packaged in the image. Restart it with `docker start labelkit-lean-local`.
 Check the running build at [Health](http://127.0.0.1:9005/health).
 
 This preview simulates WorkDrive. Its catalogs, drafts and test files live under
 `/tmp/labelkit-qa` inside the container. Copy that directory before replacing the
-container if you need to retain changes. The preview uses an uncommitted local build.
-Build a separate dated release from the committed source before deploying.
+container if you need to retain changes. The local preview uses the same dated image as Development with a separate local configuration.
 
 The [cleanup report](docs/CLEANUP_REPORT.md) records the earlier consolidation.
 `frontend/dist` is the checked-in frontend. From `frankenstein_project`, run
@@ -88,17 +87,22 @@ place for authorized shared-catalog changes.
 
 ## Michaels batches
 
-Enter **Total orders** and upload ASN XML and ShipStation shipping-label PDFs.
-Keep US and CAN shipments in separate PDFs named **Week_XX_US.pdf** and
-**Week_XX_CAN.pdf**, replacing XX with the week number. XML and PDF inputs are
-side by side on desktop and stacked on mobile.
-
-Packing lists show **1 of750**, **2 of750**, etc., using the entered total without
-an Order prefix. **Continue batch** includes the whole batch with original
-numbering: existing orders keep their number and new matches take the next one.
-Exact duplicate files/orders are reused, not counted again. Changing the total
-refreshes cached packing-list pages without rerunning completed OCR or altering
-the shipping/GS1 pages. An entered total is a progress goal, not a processing cap.
+1. Add the Infocon ASN XML and the ShipStation shipping-label PDFs. Keep US and
+   CAN shipments in separate files, such as `Week_01_US.pdf` and `Week_01_CAN.pdf`.
+2. Check **Total orders** directly above **Generate documents**. LabelKit counts
+   unique package identifiers (SSCCs) across saved and selected XML files.
+   Repeated files and individual product lines do not increase the count.
+3. If more orders are coming, enter the full batch size. For example, if you
+   have 10 orders today and expect 750 overall, enter **750**. The first
+   packing list will show **1 of 750**. Choose **Use XML total** to switch back.
+   If labels arrive first, enter the total manually.
+4. Generate the documents. The batch summary shows progress and outstanding
+   files. **View matching report** opens **Order matches** for individual
+   tracking numbers, statuses and notes.
+5. Add missing files and choose **Continue batch**. Completed orders keep their
+   numbers and new matches take the next number. Changing the total refreshes
+   packing-list pages while preserving completed OCR and shipping and GS1 pages.
+   The total measures progress and does not limit processing.
 
 One uploaded PDF returns a PDF. Multiple uploaded PDFs return separate printable
 PDFs in a ZIP. Upload order and each shipping/GS1/packing bundle are preserved.

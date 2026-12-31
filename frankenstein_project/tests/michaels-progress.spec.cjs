@@ -91,7 +91,7 @@ test('Michaels inline progress stays visible past fifteen minutes and protects t
   await expect(page.locator('#generation-elapsed')).toContainText('20m');
   await expect(dialog).toHaveAttribute('data-state', 'processing');
   const bounds = await dialog.boundingBox();
-  const panel = await page.locator('#michaels-weekly').boundingBox();
+  const panel = await page.locator('.generate-block').boundingBox();
   expect(bounds.x).toBeGreaterThanOrEqual(panel.x);
   expect(bounds.width).toBeLessThanOrEqual(panel.width);
   expect(await dialog.evaluate(node => node.tagName)).toBe('SECTION');
@@ -220,11 +220,11 @@ test('weekly screen asks only for total, keeps old files and identifies remainin
   await expect(page.locator('#xml-zone')).toBeVisible();
   await page.locator('#michaels-weekly-total').fill('500');
   await expect(page.locator('#michaels-weekly-summary')).toHaveText('100 of 500 orders completed');
-  await expect(page.locator('#michaels-weekly-remaining')).toHaveText('400 orders left in this batch');
+  await expect(page.locator('#michaels-weekly-remaining')).toContainText('Add 1 shipping label');
   await expect(page.locator('#michaels-sessions')).toHaveCount(0);
   await expect(page.locator('#michaels-output-order')).toHaveCount(0);
   await expect(page.locator('.generate-block .kehe-generate-head')).toBeHidden();
-  await expect(page.locator('#michaels-weekly input')).toHaveCount(1);
+  await expect(page.locator('#michaels-count input')).toHaveCount(1);
   await expect(page.locator('#michaels-weekly table')).toHaveCount(0);
   await expect(page.locator('#match-table-body')).toContainText('third.pdf · page 2');
   await expect(page.locator('#match-table-body')).toContainText('SSCC: 000000000000000004');
@@ -235,7 +235,7 @@ test('weekly screen asks only for total, keeps old files and identifies remainin
   await page.locator('#pdf-input').setInputFiles({name:'old-labels.pdf',mimeType:'application/pdf',buffer:fixturePdf()});
   await page.locator('#btn-generate').click();
   await expect(page.locator('#generation-progress-title')).toHaveText('Your files are ready');
-  await expect(page.locator('#michaels-weekly-remaining')).toHaveText('399 orders left in this batch');
+  await expect(page.locator('#michaels-weekly-summary')).toHaveText('101 of 500 orders completed');
   await expect(page.locator('#xml-file-list .file-chip')).toHaveCount(1);
   await expect(page.locator('#pdf-file-list .file-chip')).toHaveCount(1);
   await page.locator('#btn-generate').click();
@@ -261,7 +261,7 @@ test('fresh panel hides empty counters and uses the first-generation action', as
   await expect(page.locator('#michaels-new-batch')).toBeHidden();
   await expect(page.locator('#michaels-weekly-status')).toBeHidden();
   await expect(page.locator('#btn-label')).toHaveText('Generate documents');
-  await page.locator('#michaels-weekly').screenshot({path:info.outputPath('fresh-panel.png')});
+  await page.locator('#michaels-count').screenshot({path:info.outputPath('fresh-panel.png')});
 });
 
 test('failed initial connection does not claim a batch was discarded and can retry',async({page})=>{
@@ -303,20 +303,20 @@ test('XML needed compares the editable batch total with unique XML orders',async
             {status:'XML needed',xml_total_gap:true,details:'12 orders',source:'Not supplied',note:'12 more unique orders are needed in XML'}]}
   }}):route.fallback());
   await enterMichaels(page);
-  const count=page.locator('#match-summary .match-pill').filter({has:page.getByText('XML needed',{exact:true})}).locator('span');
-  await expect(count).toHaveText('12');
-  await expect(page.locator('#match-table-body')).toContainText('12 more unique orders');
+  const count=page.locator('#michaels-weekly-remaining');
+  await expect(count).toContainText('Add XML for 12 more orders');
+  await expect(page.locator('#match-table-body')).toContainText('12 more orders');
   await page.locator('#michaels-weekly-total').fill('760');
-  await expect(count).toHaveText('22');
+  await expect(count).toContainText('Add XML for 22 more orders');
   await expect(page.locator('#match-table-body .xml-needed')).toHaveCount(1);
   await page.locator('#michaels-weekly-total').fill('738');
-  await expect(count).toHaveText('0');
+  await expect(count).not.toContainText('Add XML');
   await expect(page.locator('#match-table-body .xml-needed')).toHaveCount(0);
   await expect(page.locator('#match-table-body .xml-match-needed')).toHaveCount(1);
 });
 
 
-test('XML and PDF inputs share a desktop row with the batch total visible above',async({page},info)=>{
+test('XML and PDF inputs share a desktop row with the batch total next to Generate',async({page},info)=>{
   await page.setViewportSize({width:1366,height:900});
   await enterMichaels(page);
   await expect(page.locator('#michaels-weekly')).toHaveAttribute('data-connection','ready');
@@ -325,7 +325,9 @@ test('XML and PDF inputs share a desktop row with the batch total visible above'
   expect(Math.abs(xml.y-pdf.y)).toBeLessThan(2);
   expect(pdf.x).toBeGreaterThan(xml.x);
   const total=await page.locator('#michaels-weekly-total').boundingBox();
-  expect(total.y+total.height).toBeLessThan(Math.min(xml.y,900));
+  const generate=await page.locator('#btn-generate').boundingBox();
+  expect(total.y).toBeGreaterThan(xml.y);
+  expect(generate.y - total.y - total.height).toBeLessThan(80);
   await page.screenshot({path:info.outputPath('side-by-side-inputs-desktop.png')});
   await page.setViewportSize({width:390,height:844});
   expect(await page.locator('.upload-grid').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);

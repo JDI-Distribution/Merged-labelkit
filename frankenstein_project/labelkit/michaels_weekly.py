@@ -125,6 +125,7 @@ def overview(store, owner, week):
                 remaining=max(0, total-session['completed']) if total is not None else None,
                 over_target=max(0, session['completed']-total) if total is not None else 0,
                 missing=missing, xml_orders=len(inputs['xml_inventory']),
+                xml_ssccs=[item['sscc'] for item in inputs['xml_inventory']],
                 unrepresented=max(0,total-len(inputs['xml_inventory'])) if total is not None else None,
                 has_xml=bool(inputs['xml_paths']), has_pdf=bool(inputs['pdf_paths']),saved_result_id=saved_run['result_id'] if saved_run and saved_run.get('output_path') else None,
                 run={key: run.get(key) for key in ('result_id','status','detail','output_path')} if run else None)
